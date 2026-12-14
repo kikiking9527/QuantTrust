@@ -1,12 +1,12 @@
 from collections.abc import Generator
 
 from fastapi import Depends
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, inspect, text
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session, sessionmaker
 
 from .config import Settings, get_settings
-from .db import Base, Permission
+from .db import AuditEvent, Base, Permission
 
 _engine: Engine | None = None
 _session_factory: sessionmaker[Session] | None = None
@@ -22,18 +22,43 @@ def get_engine(settings: Settings) -> Engine:
     return _engine
 
 
+def _backfill_audit_columns(engine: Engine) -> None:
+    """Add columns introduced after the initial schema to a pre-existing table.
+
+    ``create_all`` only builds brand-new tables; it never alters existing ones.
+    SQLite has no generic ALTER for arbitrary changes, but adding a nullable
+    column is supported. This keeps local databases created before Phase 3
+    usable without a manual reset.
+    """
+    inspector = inspect(engine)
+    if "audit_events" not in inspector.get_table_names():
+        return
+    existing = {col["name"] for col in inspector.get_columns("audit_events")}
+    with engine.begin() as conn:
+        if "idempotency_key" not in existing:
+            conn.execute(
+                text("ALTER TABLE audit_events ADD COLUMN idempotency_key VARCHAR(200)")
+            )
+        if "authorization_json" not in existing:
+            conn.execute(
+                text("ALTER TABLE audit_events ADD COLUMN authorization_json JSON")
+            )
+
+
 def init_db(settings: Settings) -> None:
     global _session_factory
     engine = get_engine(settings)
     Base.metadata.create_all(engine)
+    _backfill_audit_columns(engine)
     # ``create_all`` only builds indexes for brand-new tables; a pre-existing
     # SQLite file would silently lack newer indexes (e.g. the active-scope
-    # unique guard). Backfill them explicitly. ``checkfirst=True`` skips
-    # indexes that already exist; if creation fails (for example because an
-    # old DB already contains duplicate active rows), the error propagates
-    # rather than being swallowed.
-    for index in Permission.__table__.indexes:
-        index.create(engine, checkfirst=True)
+    # unique guard and the idempotency guard). Backfill them explicitly.
+    # ``checkfirst=True`` skips indexes that already exist; if creation fails
+    # (for example because an old DB already contains duplicate active rows),
+    # the error propagates rather than being swallowed.
+    for model in (Permission, AuditEvent):
+        for index in model.__table__.indexes:
+            index.create(engine, checkfirst=True)
     _session_factory = sessionmaker(bind=engine, expire_on_commit=False)
 
 

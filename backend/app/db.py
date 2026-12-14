@@ -64,6 +64,18 @@ class Permission(Base):
 
 class AuditEvent(Base):
     __tablename__ = "audit_events"
+    # One audit event per (agent, idempotency_key), used to replay or reject a
+    # repeated task request without double-execution or double-anchoring.
+    __table_args__ = (
+        Index(
+            "uq_audit_events_idempotency",
+            "agent_id",
+            "idempotency_key",
+            unique=True,
+            sqlite_where=text("idempotency_key IS NOT NULL"),
+            postgresql_where=text("idempotency_key IS NOT NULL"),
+        ),
+    )
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
     agent_id: Mapped[str] = mapped_column(ForeignKey("agents.id"), index=True)
@@ -78,3 +90,18 @@ class AuditEvent(Base):
     chain_tx_hash: Mapped[str | None] = mapped_column(String(66), nullable=True)
     chain_event_ref: Mapped[str | None] = mapped_column(String(66), nullable=True)
     chain_status: Mapped[str] = mapped_column(String(16), default="offchain")
+    idempotency_key: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    authorization_json: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+
+
+class Report(Base):
+    """Off-chain storage of the exact canonical JSON for a success audit event."""
+
+    __tablename__ = "reports"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    audit_id: Mapped[str] = mapped_column(
+        ForeignKey("audit_events.id"), unique=True, index=True
+    )
+    canonical_json: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)

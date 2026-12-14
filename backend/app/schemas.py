@@ -85,3 +85,68 @@ class PermissionRead(BaseModel):
     chain_permission_ref: str | None = None
     chain_tx_hash: str | None = None
     chain_mode: Literal["mock", "disabled"] = "mock"
+
+
+IdempotencyKey = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)
+]
+
+
+class TaskRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    task: Literal["analyze_public_market_snapshot"]
+    symbol: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=20)
+    ]
+    idempotency_key: IdempotencyKey
+
+    @field_validator("symbol")
+    @classmethod
+    def _symbol_whitelist(cls, value: str) -> str:
+        value = value.strip().upper()
+        if value != "QQQ":
+            raise ValueError("symbol must be one of: QQQ")
+        return value
+
+
+class AuditRead(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    id: str
+    agent_id: str
+    action: str
+    resource: str
+    outcome: Literal["success", "denied"]
+    reason: str | None = None
+    report: dict | None = None
+    report_sha256: str
+    created_at: datetime
+    chain_status: Literal["offchain", "mock", "failed"]
+    chain_tx_hash: str | None = None
+    chain_event_ref: str | None = None
+    is_mock: bool
+
+
+class TaskResponse(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    report: dict
+    audit: AuditRead
+    chain_status: Literal["offchain", "mock", "failed"]
+    is_mock: bool
+
+
+class VerifyResponse(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    audit_id: str
+    chain_status: Literal["offchain", "mock", "failed"]
+    is_mock: bool
+    digest_match: bool
+    verified: bool
+    verification_scope: str = "local_mock_and_offchain"
+    stored_digest: str
+    recomputed_digest: str | None = None
+    anchor_match: bool
+    message: str | None = None

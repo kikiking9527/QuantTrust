@@ -1,12 +1,23 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Response
 from sqlalchemy.orm import Session
 
 from .chain import chain_mode
 from .config import Settings, get_settings
 from .database import get_engine, get_session
-from .db import Agent, Permission, utcnow
-from .schemas import AgentCreate, AgentRead, PermissionCreate, PermissionRead
+from .db import Agent, AuditEvent, Permission, utcnow
+from .schemas import (
+    AgentCreate,
+    AgentRead,
+    AuditRead,
+    PermissionCreate,
+    PermissionRead,
+    TaskRequest,
+    TaskResponse,
+    VerifyResponse,
+)
 from .services import DomainError, as_utc
+from .services.audit import AuditService
+from .services.executor import AgentExecutor, TaskExecution
 from .services.identity import IdentityService
 from .services.permissions import PermissionService
 
@@ -15,6 +26,8 @@ api_router = APIRouter()
 
 _identity = IdentityService()
 _permissions = PermissionService(_identity)
+_audit = AuditService()
+_executor = AgentExecutor(_permissions, _audit, _identity)
 
 
 @health_router.get("/health")
@@ -50,7 +63,7 @@ def demo_owner(settings: Settings = Depends(get_settings)) -> str:
 def _to_http(err: DomainError) -> HTTPException:
     return HTTPException(
         status_code=err.status_code,
-        detail={"code": err.code, "message": err.message},
+        detail={"code": err.code, "message": err.message, **err.extra},
     )
 
 
@@ -177,3 +190,72 @@ def revoke_permission(
     except DomainError as err:
         raise _to_http(err) from err
     return _permission_read(permission)
+
+
+def _audit_read(event: AuditEvent, report: dict | None) -> AuditRead:
+    return AuditRead(
+        id=event.id,
+        agent_id=event.agent_id,
+        action=event.action,
+        resource=event.resource,
+        outcome=event.outcome,
+        reason=event.reason,
+        report=report,
+        report_sha256=event.report_sha256,
+        created_at=as_utc(event.created_at),
+        chain_status=event.chain_status,
+        chain_tx_hash=event.chain_tx_hash,
+        chain_event_ref=event.chain_event_ref,
+        is_mock=event.chain_status == "mock",
+    )
+
+
+def _task_response(execution: TaskExecution) -> TaskResponse:
+    return TaskResponse(
+        report=execution.report,
+        audit=_audit_read(execution.audit, execution.report),
+        chain_status=execution.chain_status,
+        is_mock=execution.is_mock,
+    )
+
+
+@api_router.post("/agents/{agent_id}/tasks", response_model=TaskResponse)
+def execute_task(
+    agent_id: str,
+    req: TaskRequest,
+    response: Response,
+    session: Session = Depends(get_session),
+    owner_id: str = Depends(demo_owner),
+) -> TaskResponse:
+    try:
+        execution = _executor.execute_task(session, agent_id, owner_id, req, utcnow())
+    except DomainError as err:
+        raise _to_http(err) from err
+    response.status_code = 200 if execution.replayed else 201
+    return _task_response(execution)
+
+
+@api_router.get("/audit/{audit_id}", response_model=AuditRead)
+def get_audit(
+    audit_id: str,
+    session: Session = Depends(get_session),
+    owner_id: str = Depends(demo_owner),
+) -> AuditRead:
+    try:
+        event, report = _audit.get_audit(session, audit_id, owner_id)
+    except DomainError as err:
+        raise _to_http(err) from err
+    return _audit_read(event, report)
+
+
+@api_router.post("/audit/{audit_id}/verify", response_model=VerifyResponse)
+def verify_audit(
+    audit_id: str,
+    session: Session = Depends(get_session),
+    owner_id: str = Depends(demo_owner),
+) -> VerifyResponse:
+    try:
+        result = _audit.verify(session, audit_id, owner_id)
+    except DomainError as err:
+        raise _to_http(err) from err
+    return VerifyResponse(**result)

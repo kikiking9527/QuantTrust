@@ -23,10 +23,10 @@ Deadline-driven solo build. Prioritize one end-to-end workflow over feature brea
 - [x] Agent registration and listing.
 - [x] Permission grant/list/revoke.
 - [x] Backend deny-by-default authorization policy.
-- [ ] Deterministic demo research agent.
-- [ ] Successful authorized task execution.
-- [ ] Denied task after permission revocation.
-- [ ] Audit event and canonical output digest.
+- [x] Deterministic demo research agent.
+- [x] Successful authorized task execution.
+- [x] Denied task after permission revocation.
+- [x] Audit event and canonical output digest. (off-chain + MOCK anchor; real on-chain anchoring is Phase 3)
 
 ## Phase 3 — ME Network integration
 - [ ] Implement contract(s) using verified ME Network parameters.

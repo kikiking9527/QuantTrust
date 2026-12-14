@@ -22,18 +22,28 @@ def as_utc(dt: datetime | None) -> datetime | None:
 
 
 class DomainError(Exception):
-    """Base class for domain-level failures mapped to HTTP by the routes."""
+    """Base class for domain-level failures mapped to HTTP by the routes.
 
-    def __init__(self, code: str, message: str, status_code: int) -> None:
+    ``extra`` carries additional structured fields (e.g. authorization
+    ``reason``) that are surfaced in the error response body.
+    """
+
+    def __init__(self, code: str, message: str, status_code: int, **extra: object) -> None:
         super().__init__(message)
         self.code = code
         self.message = message
         self.status_code = status_code
+        self.extra = extra
 
 
 class NotFoundError(DomainError):
     def __init__(self, code: str, message: str) -> None:
         super().__init__(code, message, 404)
+
+
+class ForbiddenError(DomainError):
+    def __init__(self, code: str, message: str, **extra: object) -> None:
+        super().__init__(code, message, 403, **extra)
 
 
 class ConflictError(DomainError):
@@ -49,6 +59,7 @@ class UnprocessableError(DomainError):
 __all__ = [
     "DomainError",
     "NotFoundError",
+    "ForbiddenError",
     "ConflictError",
     "UnprocessableError",
     "as_utc",
