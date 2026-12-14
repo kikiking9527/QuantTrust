@@ -120,6 +120,15 @@ Keep existing agent/permission methods only if they are still needed by the
 product. For the first real-chain milestone, implement only the audit anchor
 path rather than turning every identity and permission operation live at once.
 
+**Mock/live boundary on the interface.** The live-only methods
+(`submit_audit_anchor`, `get_transaction_observation`, `get_chain_id`) and the
+live-specific fields (`chain_id`, `contract_address`) belong to the live
+adapter only. The mock adapter keeps the existing synchronous `anchor_audit`
+path and must NOT implement `submit_audit_anchor`; it never fabricates a
+`chain_id` or `contract_address`. This is why `AnchorSubmission` (live-only)
+carries those fields while `MockChainAdapter` continues to return
+`AnchorReceipt` with a `MOCK-`-prefixed hash and `is_mock=True`.
+
 `read_audit` must query contract state or a verified contract event using the
 configured ABI. It must not return data from an in-memory cache as if it were
 chain evidence.
@@ -174,6 +183,16 @@ At startup, `get_chain_adapter(settings)` should reject `me_network` unless all
 required settings are present and valid. It should not silently fall back to
 `mock`. A `me_network` configuration with missing or mismatched parameters
 must fail closed.
+
+**Startup validation note.** `get_chain_adapter` is currently lazily invoked,
+and `chain_mode()` (in `backend/app/chain/__init__.py`) swallows adapter errors
+and returns `disabled`. To actually "fail closed at startup", add an explicit
+check in the FastAPI lifespan that validates the configured adapter and fails
+fast on an invalid live configuration. Also widen `chain_mode()` and the related
+types (`AgentRead.chain_mode`, `PermissionRead.chain_mode`, `/health`
+`chain_available`) to include live statuses; otherwise a live configuration
+will silently degrade to `offchain`, and those API types will reject live
+values at serialization time.
 
 ### Key handling
 
@@ -315,9 +334,12 @@ independent scopes:
    documented and validated event lookup.
 5. Compare the returned audit ID, agent ID, and output digest with the local
    record.
-6. Verify that the transaction receipt associated with this anchor is
-   successful and that its event/state corresponds to this anchor.
-7. Report verified only if all required checks succeed.
+6. Verify the receipt: it succeeded, `receipt.transactionHash` equals the
+   locally stored hash, and `receipt.to` equals the configured contract address.
+7. For event-based readback, verify `log.address` equals the configured
+   contract address and `topic0` equals `keccak256` of the event signature.
+   Any contract can emit logs, so these address/topic checks are mandatory.
+8. Report verified only if all required checks succeed.
 
 Suggested response shape:
 
@@ -357,6 +379,20 @@ evidence. The implementation must not return fabricated values.
 If the chain is temporarily unavailable, return an explicit inconclusive/
 unavailable message and preserve the persisted state. Do not turn a temporary
 read failure into a claim that the record is absent or corrupted.
+
+**Verification semantics change (mock vs on-chain).** The current implementation
+reports `verified: true` when the local digest matches and a mock anchor label
+is present. Under the live model, `verified` must mean **on-chain** verification
+only. To avoid silently changing existing mock behavior, split the result into:
+
+- `local_digest_verified` — the recomputed digest matches `report_sha256`
+  (off-chain integrity), and
+- `onchain_verified` — the on-chain record was read back and matched, with a
+  successful receipt and address/topic checks.
+
+The top-level `verified` field then means `onchain_verified` only. This is a
+breaking change to the existing mock `verify` response and the demo script step
+6; it must be applied as a deliberate migration with updated tests and demo.
 
 ### Events versus storage
 
@@ -422,8 +458,10 @@ safe:
 - If it exists with a different agent ID or digest, revert with a specific
   conflict error.
 - Test both exact duplicate and conflicting duplicate cases.
-- Restrict who may write anchors, or explicitly document why the contract is
-  permissionless. A hash is public and the event must not contain reports or
+- Restrict anchor writes to an authorized writer (`onlyWriter`). This is a hard
+  requirement, consistent with `CONTRACTS.md` ("Only an authorized audit writer
+  can anchor events"). Let the owner rotate the writer so a signing key can be
+  replaced without redeploying. The event still must not contain reports or
   personal information.
 
 A contract-level duplicate guard protects against double submissions even if
@@ -449,6 +487,15 @@ Before submitting a new transaction for a pending or failed audit:
 For a definite retryable failure, enqueue another attempt using the same audit
 key. Persist each real transaction hash and attempt outcome; never overwrite
 the only record of an earlier transaction.
+
+### Recovering a lost transaction hash
+
+If the process died after broadcast but before persisting the hash, do not
+resubmit blindly. Recover the hash with `eth_getLogs` filtered by contract
+address, `AuditAnchored` topic0, and the deterministic audit key. If the hash
+cannot be recovered, report `receipt_status: "unknown"` and a distinct
+verification scope; never silently mark confirmed. This resolves the tension
+between the recovery path and readback verification condition 6.
 
 ### Retry entry point
 
@@ -656,6 +703,14 @@ Read failures do not imply absence of an on-chain record. Return an explicit
 temporary verification-unavailable result and preserve the last known status.
 Do not reset `confirmed` merely because a later read is unavailable; instead
 show last verification time and current RPC availability separately.
+
+### Testnet reset
+
+Official sources state the testnet may reset periodically, which invalidates
+deployed contract addresses and prior transactions. After a reset: preserve
+historical attempt records; re-deploy the contract (a new address); re-anchor
+using the same deterministic audit key; and have `verify` report when an anchor
+resides on a contract that is no longer the configured current contract.
 
 ## 9. Proposed file changes
 
