@@ -21,6 +21,13 @@ class Settings(BaseSettings):
     # accepted from client/agent input.
     demo_owner_id: str = "demo-owner"
 
+    # ME Network (Ethermint) EVM adapter. Required only when
+    # ``chain_adapter == "me_network"``; validated in MEChainAdapter.from_settings.
+    evm_rpc_url: str | None = None
+    evm_chain_id: int | None = None
+    evm_contract_address: str | None = None
+    evm_request_timeout_seconds: float = 10.0
+
     @field_validator("demo_owner_id")
     @classmethod
     def _validate_demo_owner_id(cls, value: str) -> str:

@@ -53,7 +53,7 @@ class AgentRead(BaseModel):
     created_at: datetime
     chain_agent_id: str | None = None
     chain_tx_hash: str | None = None
-    chain_mode: Literal["mock", "disabled"] = "mock"
+    chain_mode: Literal["mock", "disabled", "live"] = "mock"
 
 
 class PermissionCreate(BaseModel):
@@ -84,7 +84,7 @@ class PermissionRead(BaseModel):
     created_at: datetime
     chain_permission_ref: str | None = None
     chain_tx_hash: str | None = None
-    chain_mode: Literal["mock", "disabled"] = "mock"
+    chain_mode: Literal["mock", "disabled", "live"] = "mock"
 
 
 IdempotencyKey = Annotated[

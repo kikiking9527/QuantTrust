@@ -39,7 +39,7 @@ def health() -> dict:
         "status": "ok",
         "chain_adapter": settings.chain_adapter,
         "chain_mode": mode,
-        "chain_available": mode == "mock",
+        "chain_available": mode in ("mock", "live"),
     }
 
 
@@ -51,7 +51,7 @@ def api_status() -> dict:
         "service": "QuantTrust",
         "api_version": "0.1",
         "chain_mode": mode,
-        "chain_available": mode == "mock",
+        "chain_available": mode in ("mock", "live"),
     }
 
 

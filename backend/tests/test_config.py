@@ -2,6 +2,7 @@ import pytest
 from pydantic import ValidationError
 
 from app.chain import MockChainAdapter, chain_mode, get_chain_adapter
+from app.chain.errors import ChainConfigError
 from app.config import Settings
 
 
@@ -17,8 +18,8 @@ def test_mock_adapter_reports_mock() -> None:
     assert chain_mode(Settings(chain_adapter="mock")) == "mock"
 
 
-def test_me_network_adapter_reports_disabled() -> None:
-    # Recognized but unimplemented: must never report a live/confirmed mode.
+def test_me_network_without_config_reports_disabled() -> None:
+    # Missing EVM config → fail closed as "disabled", never "live".
     assert chain_mode(Settings(chain_adapter="me_network")) == "disabled"
 
 
@@ -27,9 +28,9 @@ def test_mock_adapter_disabled_by_config_reports_disabled() -> None:
     assert chain_mode(settings) == "disabled"
 
 
-def test_chain_mode_only_returns_mock_or_disabled() -> None:
-    for value in ("mock", "me_network"):
-        assert chain_mode(Settings(chain_adapter=value)) in {"mock", "disabled"}
+def test_chain_mode_only_returns_known_modes() -> None:
+    assert chain_mode(Settings(chain_adapter="mock")) in {"mock", "disabled", "live"}
+    assert chain_mode(Settings(chain_adapter="me_network")) in {"mock", "disabled", "live"}
 
 
 def test_get_chain_adapter_returns_mock() -> None:
@@ -38,8 +39,8 @@ def test_get_chain_adapter_returns_mock() -> None:
     assert adapter.is_mock is True
 
 
-def test_get_chain_adapter_rejects_me_network() -> None:
-    with pytest.raises(RuntimeError):
+def test_get_chain_adapter_me_network_requires_config() -> None:
+    with pytest.raises(ChainConfigError):
         get_chain_adapter(Settings(chain_adapter="me_network"))
 
 

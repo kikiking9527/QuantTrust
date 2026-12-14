@@ -2,6 +2,8 @@ from typing import Literal
 
 from ..config import Settings
 from .base import AnchorReceipt, ChainAdapter
+from .errors import ChainError
+from .me_network import MEChainAdapter
 from .mock import MockChainAdapter
 
 
@@ -11,33 +13,31 @@ def get_chain_adapter(settings: Settings) -> ChainAdapter:
             raise RuntimeError("Mock chain adapter is disabled by configuration.")
         return MockChainAdapter()
     if settings.chain_adapter == "me_network":
-        # The live ME Network adapter is gated on verified network parameters
-        # (see docs/ME_NETWORK_NOTES.md). Refuse rather than guess.
-        raise RuntimeError(
-            "ME Network adapter is not implemented yet. Verify network "
-            "parameters in docs/ME_NETWORK_NOTES.md before enabling live writes."
-        )
+        # Fails closed: raises ChainConfigError if QT_EVM_RPC_URL /
+        # QT_EVM_CHAIN_ID are missing. Read-only skeleton; no write path.
+        return MEChainAdapter.from_settings(settings)
     raise RuntimeError(f"Unknown chain adapter '{settings.chain_adapter}'.")
 
 
-def chain_mode(settings: Settings) -> Literal["mock", "disabled"]:
-    """Effective chain mode: 'mock' or 'disabled'.
+def chain_mode(settings: Settings) -> Literal["mock", "disabled", "live"]:
+    """Effective chain mode: 'mock', 'live' or 'disabled'.
 
-    Single source of truth: delegates to :func:`get_chain_adapter`. There is no
-    live adapter yet, so the mode can never be 'live'; a configuration that
-    cannot produce a working adapter reports 'disabled'.
+    Single source of truth: delegates to :func:`get_chain_adapter`. 'live' means
+    a real-chain adapter is configured (the ME read-only skeleton); 'disabled'
+    means the configuration cannot produce a working adapter.
     """
     try:
         adapter = get_chain_adapter(settings)
-    except RuntimeError:
+    except (RuntimeError, ChainError):
         return "disabled"
-    return "mock" if adapter.is_mock else "disabled"
+    return "mock" if adapter.is_mock else "live"
 
 
 __all__ = [
     "AnchorReceipt",
     "ChainAdapter",
     "MockChainAdapter",
+    "MEChainAdapter",
     "get_chain_adapter",
     "chain_mode",
 ]
