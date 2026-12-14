@@ -6,7 +6,7 @@ from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session, sessionmaker
 
 from .config import Settings, get_settings
-from .db import Base
+from .db import Base, Permission
 
 _engine: Engine | None = None
 _session_factory: sessionmaker[Session] | None = None
@@ -26,6 +26,14 @@ def init_db(settings: Settings) -> None:
     global _session_factory
     engine = get_engine(settings)
     Base.metadata.create_all(engine)
+    # ``create_all`` only builds indexes for brand-new tables; a pre-existing
+    # SQLite file would silently lack newer indexes (e.g. the active-scope
+    # unique guard). Backfill them explicitly. ``checkfirst=True`` skips
+    # indexes that already exist; if creation fails (for example because an
+    # old DB already contains duplicate active rows), the error propagates
+    # rather than being swallowed.
+    for index in Permission.__table__.indexes:
+        index.create(engine, checkfirst=True)
     _session_factory = sessionmaker(bind=engine, expire_on_commit=False)
 
 

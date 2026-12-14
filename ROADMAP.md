@@ -20,9 +20,9 @@ Deadline-driven solo build. Prioritize one end-to-end workflow over feature brea
 - [x] Add a chain adapter interface with an explicitly labeled mock implementation.
 
 ## Phase 2 — Core product
-- [ ] Agent registration and listing.
-- [ ] Permission grant/list/revoke.
-- [ ] Backend deny-by-default authorization policy.
+- [x] Agent registration and listing.
+- [x] Permission grant/list/revoke.
+- [x] Backend deny-by-default authorization policy.
 - [ ] Deterministic demo research agent.
 - [ ] Successful authorized task execution.
 - [ ] Denied task after permission revocation.

@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime, timezone
 
-from sqlalchemy import JSON, DateTime, ForeignKey, String, Text
+from sqlalchemy import JSON, DateTime, ForeignKey, Index, String, Text, text
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 
@@ -34,6 +34,21 @@ class Agent(Base):
 
 class Permission(Base):
     __tablename__ = "permissions"
+    # At most one non-revoked permission per (agent, action, resource). The
+    # partial unique index is the authoritative guard against concurrent
+    # duplicate grants (the service also checks before insert, but this closes
+    # the race).
+    __table_args__ = (
+        Index(
+            "uq_permissions_active_scope",
+            "agent_id",
+            "action",
+            "resource",
+            unique=True,
+            sqlite_where=text("revoked_at IS NULL"),
+            postgresql_where=text("revoked_at IS NULL"),
+        ),
+    )
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
     agent_id: Mapped[str] = mapped_column(ForeignKey("agents.id"), index=True)

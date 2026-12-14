@@ -16,6 +16,23 @@ class Settings(BaseSettings):
     chain_adapter: str = "mock"
     allow_mock_chain: bool = True
     api_prefix: str = "/api"
+    # Local-only single demo owner bound on the server. This is NOT production
+    # authentication: there is no credential check, and the owner is never
+    # accepted from client/agent input.
+    demo_owner_id: str = "demo-owner"
+
+    @field_validator("demo_owner_id")
+    @classmethod
+    def _validate_demo_owner_id(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("demo_owner_id must not be empty.")
+        if value != value.strip():
+            raise ValueError(
+                "demo_owner_id must not have leading or trailing whitespace."
+            )
+        if len(value) > 128:
+            raise ValueError("demo_owner_id must be at most 128 characters.")
+        return value
 
     @field_validator("chain_adapter")
     @classmethod

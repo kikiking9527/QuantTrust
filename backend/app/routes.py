@@ -1,11 +1,20 @@
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy.orm import Session
 
 from .chain import chain_mode
-from .config import get_settings
-from .database import get_engine
+from .config import Settings, get_settings
+from .database import get_engine, get_session
+from .db import Agent, Permission, utcnow
+from .schemas import AgentCreate, AgentRead, PermissionCreate, PermissionRead
+from .services import DomainError, as_utc
+from .services.identity import IdentityService
+from .services.permissions import PermissionService
 
 health_router = APIRouter()
 api_router = APIRouter()
+
+_identity = IdentityService()
+_permissions = PermissionService(_identity)
 
 
 @health_router.get("/health")
@@ -31,3 +40,140 @@ def api_status() -> dict:
         "chain_mode": mode,
         "chain_available": mode == "mock",
     }
+
+
+def demo_owner(settings: Settings = Depends(get_settings)) -> str:
+    """Server-bound demo owner; never sourced from the client/agent."""
+    return settings.demo_owner_id
+
+
+def _to_http(err: DomainError) -> HTTPException:
+    return HTTPException(
+        status_code=err.status_code,
+        detail={"code": err.code, "message": err.message},
+    )
+
+
+def _agent_read(agent: Agent) -> AgentRead:
+    return AgentRead(
+        id=agent.id,
+        owner_id=agent.owner_id,
+        name=agent.name,
+        description=agent.description,
+        version=agent.version,
+        capabilities=list(agent.capabilities_json or []),
+        status=agent.status,
+        created_at=as_utc(agent.created_at),
+        chain_agent_id=agent.chain_agent_id,
+        chain_tx_hash=agent.chain_tx_hash,
+        chain_mode=chain_mode(get_settings()),
+    )
+
+
+def _permission_read(permission: Permission) -> PermissionRead:
+    return PermissionRead(
+        id=permission.id,
+        agent_id=permission.agent_id,
+        owner_id=permission.owner_id,
+        action=permission.action,
+        resource=permission.resource,
+        expires_at=as_utc(permission.expires_at),
+        revoked_at=as_utc(permission.revoked_at),
+        created_at=as_utc(permission.created_at),
+        chain_permission_ref=permission.chain_permission_ref,
+        chain_tx_hash=permission.chain_tx_hash,
+        chain_mode=chain_mode(get_settings()),
+    )
+
+
+@api_router.post("/agents", response_model=AgentRead, status_code=201)
+def create_agent(
+    req: AgentCreate,
+    session: Session = Depends(get_session),
+    owner_id: str = Depends(demo_owner),
+) -> AgentRead:
+    try:
+        agent = _identity.register(session, owner_id, req)
+    except DomainError as err:
+        raise _to_http(err) from err
+    return _agent_read(agent)
+
+
+@api_router.get("/agents", response_model=list[AgentRead])
+def list_agents(
+    session: Session = Depends(get_session),
+    owner_id: str = Depends(demo_owner),
+) -> list[AgentRead]:
+    return [_agent_read(agent) for agent in _identity.list(session, owner_id)]
+
+
+@api_router.get("/agents/{agent_id}", response_model=AgentRead)
+def get_agent(
+    agent_id: str,
+    session: Session = Depends(get_session),
+    owner_id: str = Depends(demo_owner),
+) -> AgentRead:
+    try:
+        agent = _identity.get(session, agent_id, owner_id)
+    except DomainError as err:
+        raise _to_http(err) from err
+    return _agent_read(agent)
+
+
+@api_router.post("/agents/{agent_id}/disable", response_model=AgentRead)
+def disable_agent(
+    agent_id: str,
+    session: Session = Depends(get_session),
+    owner_id: str = Depends(demo_owner),
+) -> AgentRead:
+    try:
+        agent = _identity.disable(session, agent_id, owner_id, utcnow())
+    except DomainError as err:
+        raise _to_http(err) from err
+    return _agent_read(agent)
+
+
+@api_router.post(
+    "/agents/{agent_id}/permissions", response_model=PermissionRead, status_code=201
+)
+def grant_permission(
+    agent_id: str,
+    req: PermissionCreate,
+    session: Session = Depends(get_session),
+    owner_id: str = Depends(demo_owner),
+) -> PermissionRead:
+    try:
+        permission = _permissions.grant(
+            session, agent_id, owner_id, req.action, req.resource, req.expires_at, utcnow()
+        )
+    except DomainError as err:
+        raise _to_http(err) from err
+    return _permission_read(permission)
+
+
+@api_router.get(
+    "/agents/{agent_id}/permissions", response_model=list[PermissionRead]
+)
+def list_permissions(
+    agent_id: str,
+    session: Session = Depends(get_session),
+    owner_id: str = Depends(demo_owner),
+) -> list[PermissionRead]:
+    try:
+        permissions = _permissions.list_for_agent(session, agent_id, owner_id)
+    except DomainError as err:
+        raise _to_http(err) from err
+    return [_permission_read(permission) for permission in permissions]
+
+
+@api_router.delete("/permissions/{permission_id}", response_model=PermissionRead)
+def revoke_permission(
+    permission_id: str,
+    session: Session = Depends(get_session),
+    owner_id: str = Depends(demo_owner),
+) -> PermissionRead:
+    try:
+        permission = _permissions.revoke(session, permission_id, owner_id, utcnow())
+    except DomainError as err:
+        raise _to_http(err) from err
+    return _permission_read(permission)

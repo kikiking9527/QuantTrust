@@ -47,3 +47,21 @@ def test_get_chain_adapter_rejects_disabled_mock() -> None:
     settings = Settings(chain_adapter="mock", allow_mock_chain=False)
     with pytest.raises(RuntimeError):
         get_chain_adapter(settings)
+
+
+@pytest.mark.parametrize(
+    "value",
+    ["", "   ", " demo-owner", "demo-owner ", " demo-owner ", "x" * 129],
+)
+def test_invalid_demo_owner_id_rejected(value: str) -> None:
+    with pytest.raises(ValidationError):
+        Settings(demo_owner_id=value)
+
+
+def test_demo_owner_id_valid() -> None:
+    assert Settings(demo_owner_id="demo-owner").demo_owner_id == "demo-owner"
+
+
+def test_demo_owner_id_default(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("QT_DEMO_OWNER_ID", raising=False)
+    assert Settings().demo_owner_id == "demo-owner"

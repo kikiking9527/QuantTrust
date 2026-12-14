@@ -18,7 +18,7 @@ QuantTrust gives an AI agent a registered identity, requires explicit scoped aut
 6. Revoke permission and confirm that execution is denied.
 
 ## Status
-Phase 1 (repository skeleton) is implemented: Vue 3 + TypeScript frontend, FastAPI backend with a `/health` endpoint, SQLite persistence, and a chain adapter interface with an explicitly labeled `MOCK` implementation. Business features (agent identity, permission policy, audit, demo agent) are not implemented yet. Do not describe any chain integration as live until a real ME Network transaction has been confirmed and independently inspected.
+Phase 1 (repository skeleton) is complete, and the core of Phase 2 is implemented: Vue 3 + TypeScript frontend, a FastAPI backend with SQLite persistence, agent identity registration and listing, scoped permission grant/list/revoke, and a server-side deny-by-default authorization policy. The backend is authoritative — owners are bound on the server (not accepted from clients), every authorization decision returns an explicit allow/deny with a reason, and `chain_*` fields remain `null` with `chain_mode` reporting `mock` (or `disabled`). Still to be implemented: the demo agent, task execution, and audit digest anchoring on-chain (the next step). Do not describe any chain integration as live until a real ME Network transaction has been confirmed and independently inspected.
 
 ## Repository structure
 - `frontend/` — Vue dashboard
