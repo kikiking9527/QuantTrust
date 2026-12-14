@@ -48,17 +48,42 @@ The sources distinguish at least two interfaces:
 These endpoints must not be interchanged. In particular, `mechain_400-1` and
 `me-chain` are Hub chain-ID strings. They are not numeric EVM `chainId` values.
 
+## Read-only probe observations
+
+A read-only JSON-RPC probe (`scripts/check_me_testnet.py`) was run against the
+SDK-documented testnet EVM default endpoint. No transaction was signed or
+broadcast; only read-only calls were made. These are observations, not official
+confirmation.
+
+| Probe | Result | Status |
+|---|---|---|
+| Endpoint | `http://118.175.0.249:8545` | responsive (read-only) |
+| `eth_chainId` | `400` (0x190) | OBSERVED |
+| `net_version` | `400` | OBSERVED |
+| `eth_blockNumber` | `5846625` (0x593661) | OBSERVED |
+| `eth_gasPrice` | `7` wei (0x7) | OBSERVED |
+
+Interpretation:
+
+- The SDK-documented testnet EVM endpoint is **live** and reports numeric chain
+  ID `400`, consistent with the SDK's documented default.
+- The GitHub release v2.0.16 PR titles mention `evm chainid set to 2404`. This
+  **conflicts** with the live observation of `400`. The `2404` change may target
+  a different environment (e.g. a rollup layer or an unpublished upgrade) or may
+  not be deployed to this public endpoint. This remains **UNRESOLVED**.
+- Gas price `7 wei` is effectively free, consistent with a testnet.
+
 ## Official-source verification table
 
 | Parameter | Verified value | Official source URL | Checked | Status | Notes |
 |---|---|---|---|---|---|
 | Testnet Hub RPC (not EVM JSON-RPC) | `https://beta-hub-26657.explorer-testnet.me` | [For Developers](https://docs.mec.me/docs/development-guides/for-developers); [Testnet Node Setup Guide](https://docs.mec.me/docs/development-guides/developer-guide/node-deployment/testnet-node-setup-guide) | 2026-12-15 | CONFIRMED | Official sources label this as the ME Hub RPC / node RPC. The node guide shows CometBFT-style `/status` requests. Do not configure this as an EVM JSON-RPC URL without explicit confirmation. |
 | Testnet Hub REST API (not EVM JSON-RPC) | `https://beta-hub-1317.explorer-testnet.me` | [For Developers](https://docs.mec.me/docs/development-guides/for-developers); [Testnet Node Setup Guide](https://docs.mec.me/docs/development-guides/developer-guide/node-deployment/testnet-node-setup-guide) | 2026-12-15 | CONFIRMED | Officially listed as Hub REST API. It is not the EVM JSON-RPC endpoint. |
-| Testnet EVM JSON-RPC | Official JS SDK page calls `http://118.175.0.249:8545` the testnet EVM default | [Meta Earth JS SDK](https://docs.mec.me/docs/development-guides/developer-guide/js-sdk) | 2026-12-15 | UNCONFIRMED | This is an explicit value on an official SDK page, but the SDK page does not establish that it is the current supported endpoint after later testnet upgrades. It is HTTP, and the same page warns that HTTPS browser apps cannot call it because of mixed content. Request the current supported EVM JSON-RPC endpoint from Meta Earth. Do not substitute the Hub port-26657 URL. |
+| Testnet EVM JSON-RPC | Official JS SDK page calls `http://118.175.0.249:8545` the testnet EVM default | [Meta Earth JS SDK](https://docs.mec.me/docs/development-guides/developer-guide/js-sdk) | 2026-12-15 | UNCONFIRMED | An explicit value on an official SDK page. A read-only probe on 2026-12-15 confirmed this endpoint responds and returns chain ID `400` (see Read-only probe observations). It is HTTP, so HTTPS browser apps cannot call it due to mixed content. Still UNCONFIRMED whether this is the current supported endpoint. Do not substitute the Hub port-26657 URL. |
 | Mainnet Hub RPC | No public service URL confirmed. The mainnet node guide uses local `127.0.0.1:26657` for a self-hosted node. | [Mainnet Node Setup Guide](https://docs.mec.me/docs/development-guides/developer-guide/node-deployment/mainnet-node-setup-guide) | 2026-12-15 | TBD | A local node listener is not a public provider endpoint. Need the official public Hub RPC URL if one is required. |
 | Mainnet EVM JSON-RPC | No URL found | [Meta Earth JS SDK](https://docs.mec.me/docs/development-guides/developer-guide/js-sdk); [EVM compatibility announcement](https://www.mec.me/en-US/developer-blog/me-network-goes-evm-compatible-embracing-the-ethereum-ecosys) | 2026-12-15 | TBD | The SDK says mainnet EVM operations require explicit `evmRpcUrl` and `evmChainId`, but supplies no mainnet values. The September 2026 blog announces mainnet EVM compatibility but gives no endpoint. |
 | Testnet Hub chain ID string | `mechain_400-1` | [For Developers](https://docs.mec.me/docs/development-guides/for-developers); [Testnet Node Setup Guide](https://docs.mec.me/docs/development-guides/developer-guide/node-deployment/testnet-node-setup-guide) | 2026-12-15 | CONFIRMED | This is the Hub/Cosmos-style chain identifier used by `med` and Hub documentation. It is not the EVM numeric chain ID. |
-| Testnet EVM numeric chain ID | The JS SDK page gives `400` as the testnet EVM default | [Meta Earth JS SDK](https://docs.mec.me/docs/development-guides/developer-guide/js-sdk); [Testnet v2.0.16 upgrade announcement](https://www.mec.me/en-US/developer-blog/meta-earth-beta-testnet-v2-0-16-upgrade-incoming) | 2026-12-15 | UNCONFIRMED | The SDK page explicitly describes `400` as the EVM testnet default. The official v2.0.16 announcement says the EVM Chain ID was updated, so `400` is likely superseded. Do not assume `400` remains current. |
+| Testnet EVM numeric chain ID | The JS SDK page gives `400` as the testnet EVM default | [Meta Earth JS SDK](https://docs.mec.me/docs/development-guides/developer-guide/js-sdk); [Testnet v2.0.16 upgrade announcement](https://www.mec.me/en-US/developer-blog/meta-earth-beta-testnet-v2-0-16-upgrade-incoming) | 2026-12-15 | UNCONFIRMED | The SDK page describes `400` as the EVM testnet default, and a read-only probe of the SDK endpoint on 2026-12-15 **observed `400` live**. However, the official v2.0.16 announcement says the EVM Chain ID was updated (candidate `2404`, see next row). The live value and the release note conflict; obtain written confirmation of the current value. |
 | Testnet EVM numeric chain ID candidate (v2.0.16) | `2404` — inferred only from PR titles in the official GitHub release (`fix: evm chainid set to 2404 (#1288)`, `fix: hardcode evm chainid (#1447)`) | [me-hub GitHub Release v2.0.16](https://github.com/openmetaearth/me-hub/releases/tag/v2.0.16) | 2026-12-15 | UNCONFIRMED | A PR title is not a normative parameter statement. Treat `2404` as a candidate to confirm with Meta Earth, not a configured value. |
 | Mainnet Hub chain ID string | `me-chain` | [For Developers](https://docs.mec.me/docs/development-guides/for-developers); [Mainnet Node Setup Guide](https://docs.mec.me/docs/development-guides/developer-guide/node-deployment/mainnet-node-setup-guide) | 2026-12-15 | CONFIRMED | This is the Hub chain-ID string in official Hub documentation. It is not a numeric EVM chain ID. |
 | Mainnet EVM numeric chain ID | No value found | [Meta Earth JS SDK](https://docs.mec.me/docs/development-guides/developer-guide/js-sdk); [EVM compatibility announcement](https://www.mec.me/en-US/developer-blog/me-network-goes-evm-compatible-embracing-the-ethereum-ecosys) | 2026-12-15 | TBD | The SDK requires an explicit `evmChainId` for mainnet but does not state it. The Hub string `me-chain` is not a substitute. |
