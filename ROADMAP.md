@@ -1,0 +1,75 @@
+# QuantTrust — Hackathon Roadmap
+
+## Delivery principle
+Deadline-driven solo build. Prioritize one end-to-end workflow over feature breadth. Do not add P1/P2 features until P0 acceptance criteria are met.
+
+## Phase 0 — Verify event/network requirements
+- [x] Confirm team registration and submission portal status for team `woodgatea`. (confirmed by team lead, 2026-12-14)
+- [ ] Confirm exact ME Network documentation and network parameters.
+- [x] Confirm ME ID advanced verification status for every listed team member. (confirmed by team lead, 2026-12-14)
+- [ ] Confirm permitted test environment and test token process.
+- [ ] Create `docs/ME_NETWORK_NOTES.md` with source URLs and date checked. (file exists; chain parameters still TBD)
+
+## Phase 1 — Repository and skeleton
+- [x] Initialize Vue 3 + TypeScript frontend.
+- [x] Initialize FastAPI backend.
+- [x] Add SQLite persistence for MVP.
+- [x] Add `/health` endpoint.
+- [x] Add `.env.example` and `.gitignore`.
+- [x] Add API and project run instructions.
+- [x] Add a chain adapter interface with an explicitly labeled mock implementation.
+
+## Phase 2 — Core product
+- [ ] Agent registration and listing.
+- [ ] Permission grant/list/revoke.
+- [ ] Backend deny-by-default authorization policy.
+- [ ] Deterministic demo research agent.
+- [ ] Successful authorized task execution.
+- [ ] Denied task after permission revocation.
+- [ ] Audit event and canonical output digest.
+
+## Phase 3 — ME Network integration
+- [ ] Implement contract(s) using verified ME Network parameters.
+- [ ] Add Foundry tests.
+- [ ] Deploy to the appropriate network.
+- [ ] Record actual contract address and deployment transaction.
+- [ ] Anchor an audit digest.
+- [ ] Verify transaction receipt and read back the record/event.
+- [ ] Add explorer links based only on verified explorer URL.
+
+## Phase 4 — Dashboard and demo polish
+- [ ] Dark Web3 developer-console dashboard.
+- [ ] Agent identity details and status.
+- [ ] Permission table with grant/revoke actions.
+- [ ] Task execution panel.
+- [ ] Audit timeline with digest and chain status.
+- [ ] Verification result page.
+- [ ] Responsive layout and clear empty/error/loading states.
+
+## Phase 5 — Submission
+- [ ] English README with problem, solution, architecture, setup, and ME integration.
+- [ ] Public repository or evaluator access to private repository.
+- [ ] Final commit hash recorded.
+- [ ] Online demo or reproducible local run instructions.
+- [ ] 3–5 minute English demo or English subtitles.
+- [ ] Actual ME Network contract/transaction/call evidence.
+- [ ] Final submission uses team name `woodgatea` and team captain's ME ID.
+- [ ] Check every claim against working evidence.
+
+## Demo script (target 3–5 minutes)
+1. Show QuantTrust dashboard and explain the trust problem.
+2. Register a research agent and show its identity.
+3. Grant scoped permission for `market:read` and `report:create` on `QQQ`.
+4. Execute the demo task and show the report.
+5. Show the report digest and confirmed ME Network transaction.
+6. Open verification and show digest match.
+7. Revoke permission and rerun; show backend denial.
+8. Close with architecture and current limitations.
+
+## Scope cut line
+If time becomes critical:
+- Keep one agent, one owner, two permissions, one task, one audit event.
+- Keep one compact contract if possible.
+- Remove LLM integration before removing real ME Network interaction.
+- Remove visual polish before weakening authorization tests.
+- Never replace a required real chain interaction with a fake transaction.

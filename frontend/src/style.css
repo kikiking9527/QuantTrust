@@ -1,0 +1,35 @@
+:root {
+  --bg: #0b0f14;
+  --panel: #111821;
+  --panel-2: #0e141c;
+  --border: #1f2b3a;
+  --text: #e6edf5;
+  --muted: #8b9bb0;
+  --accent: #4dd0a7;
+  --accent-dim: #1f5c49;
+  --danger: #e5677a;
+  --warn: #e0b45c;
+  --mono: "SFMono-Regular", "JetBrains Mono", Menlo, Consolas, monospace;
+  color-scheme: dark;
+  font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+  color: var(--text);
+  background: var(--bg);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background:
+    radial-gradient(1200px 600px at 80% -10%, rgba(77, 208, 167, 0.08), transparent 60%),
+    var(--bg);
+}
+
+code,
+.mono {
+  font-family: var(--mono);
+  font-size: 0.85em;
+}
