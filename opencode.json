@@ -1,29 +1,29 @@
 {
   "$schema": "https://opencode.ai/config.json",
   "model": "opencode-go/gpt-6-luna",
-  "default_agent": "build",
+  "default_agent": "router",
   "agents": {
     "build": {
       "description": "主力开发：实现 QuantTrust 功能、运行测试并修复问题。",
-      "mode": "primary",
+      "mode": "subagent",
       "model": "opencode-go/deepseek-v4-pro"
     },
     "plan": {
       "description": "规划 QuantTrust 架构、拆分任务、识别风险；不直接修改代码。",
       "mode": "subagent",
       "model": "opencode-go/gpt-6-luna",
-      "permission": {
-        "edit": "deny"
-      }
+      "permissions": [
+        { "action": "edit", "resource": "*", "effect": "deny" }
+      ]
     },
     "reviewer": {
       "description": "独立代码与安全审查；只报告问题，不修改文件。",
       "mode": "subagent",
       "model": "opencode-go/glm-5.4",
-      "permission": {
-        "edit": "deny",
-        "bash": "deny"
-      }
+      "permissions": [
+        { "action": "edit", "resource": "*", "effect": "deny" },
+        { "action": "shell", "resource": "*", "effect": "deny" }
+      ]
     },
     "fast-build": {
       "description": "低成本处理简单 CRUD、基础页面、文档和常规测试。",
