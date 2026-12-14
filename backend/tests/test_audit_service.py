@@ -1,4 +1,5 @@
 import uuid
+from datetime import datetime, timedelta, timezone
 
 import pytest
 from fastapi.testclient import TestClient
@@ -6,12 +7,37 @@ from sqlalchemy import create_engine, inspect, select, text
 from sqlalchemy.orm import Session
 
 from app import database
+from app.chain.base import AnchorReceipt
 from app.config import Settings, get_settings
 from app.db import AuditEvent, Report
-from app.schemas import AgentCreate
+from app.schemas import AgentCreate, TaskRequest
+from app.services import ForbiddenError
+from app.services.audit import AuditService
+from app.services.executor import AgentExecutor
 from app.services.identity import IdentityService
+from app.services.permissions import PermissionService
+
+FIXED_NOW = datetime(2026, 1, 1, 0, 0, 0, tzinfo=timezone.utc)
 
 _identity = IdentityService()
+
+
+class _RaisingAdapter:
+    name = "mock"
+    is_mock = True
+
+    def anchor_audit(self, *args, **kwargs):  # noqa: ANN002, ANN003
+        raise RuntimeError("boom")
+
+
+class _FakeNonMockAdapter:
+    name = "fake"
+    is_mock = False
+
+    def anchor_audit(self, *args, **kwargs):  # noqa: ANN002, ANN003
+        return AnchorReceipt(
+            tx_hash="0xdeadbeef", event_ref="0xevent", status="confirmed", is_mock=False
+        )
 
 
 def _payload(key: str) -> dict:
@@ -105,7 +131,7 @@ def test_verify_success_digest_matches(client: TestClient) -> None:
     assert body["verified"] is True
     assert body["verification_scope"] == "local_mock_and_offchain"
     assert body["is_mock"] is True
-    assert body["anchor_match"] is True
+    assert body["has_mock_anchor"] is True
     assert body["stored_digest"] == body["recomputed_digest"]
 
 
@@ -201,6 +227,107 @@ def test_init_db_backfills_audit_columns_on_old_db(tmp_path) -> None:
         columns = {c["name"] for c in inspect(engine).get_columns("audit_events")}
         assert "idempotency_key" in columns
         assert "authorization_json" in columns
+        index_names = {
+            index["name"] for index in inspect(engine).get_indexes("audit_events")
+        }
+        assert "uq_audit_events_idempotency" in index_names
         engine.dispose()
     finally:
         database.reset_state()
+
+
+def _setup_authorized_agent(session: Session):
+    agent = _identity.register(session, "test-owner", AgentCreate(name="demo"))
+    perms = PermissionService(_identity)
+    perms.grant(session, agent.id, "test-owner", "market:read", "QQQ", None, FIXED_NOW)
+    perms.grant(session, agent.id, "test-owner", "report:create", "QQQ", None, FIXED_NOW)
+    return agent
+
+
+def _task_request(key: str = "k") -> TaskRequest:
+    return TaskRequest(
+        task="analyze_public_market_snapshot", symbol="QQQ", idempotency_key=key
+    )
+
+
+def test_anchor_failure_marks_failed_and_keeps_report(session: Session) -> None:
+    agent = _setup_authorized_agent(session)
+    audit = AuditService(adapter_factory=lambda s: _RaisingAdapter())
+    executor = AgentExecutor(PermissionService(_identity), audit, _identity)
+
+    execution = executor.execute_task(session, agent.id, "test-owner", _task_request(), FIXED_NOW)
+
+    assert execution.chain_status == "failed"
+    assert execution.audit.chain_status == "failed"
+    assert execution.audit.chain_tx_hash is None
+
+    result = audit.verify(session, execution.audit.id, "test-owner")
+    assert result["digest_match"] is True  # report intact
+    assert result["verified"] is False  # but no mock anchor
+    assert result["has_mock_anchor"] is False
+    assert result["message"] is not None
+
+
+def test_non_mock_receipt_is_not_accepted(session: Session) -> None:
+    agent = _setup_authorized_agent(session)
+    audit = AuditService(adapter_factory=lambda s: _FakeNonMockAdapter())
+    executor = AgentExecutor(PermissionService(_identity), audit, _identity)
+
+    execution = executor.execute_task(session, agent.id, "test-owner", _task_request(), FIXED_NOW)
+
+    assert execution.chain_status == "failed"
+    assert execution.audit.chain_tx_hash is None
+
+
+def test_verify_tampered_digest_fails(client: TestClient, session: Session) -> None:
+    agent_id = _create_agent(client)
+    _grant_full(client, agent_id)
+    audit_id = _run_task(client, agent_id)["audit"]["id"]
+
+    event = session.get(AuditEvent, audit_id)
+    assert event is not None
+    event.report_sha256 = "0" * 64
+    session.commit()
+
+    resp = client.post(f"/api/audit/{audit_id}/verify")
+    assert resp.status_code == 200
+    assert resp.json()["digest_match"] is False
+    assert resp.json()["verified"] is False
+
+
+def test_verify_isolated_by_owner(client: TestClient, session: Session) -> None:
+    other = _identity.register(session, "other-owner", AgentCreate(name="theirs"))
+    session.add(
+        AuditEvent(
+            agent_id=other.id,
+            permission_id=None,
+            action="a",
+            resource="r",
+            outcome="success",
+            reason=None,
+            report_storage_ref=None,
+            report_sha256="0" * 64,
+            chain_status="offchain",
+        )
+    )
+    session.commit()
+    event = session.scalar(select(AuditEvent).where(AuditEvent.agent_id == other.id))
+    assert event is not None
+    resp = client.post(f"/api/audit/{event.id}/verify")
+    assert resp.status_code == 404
+
+
+def test_task_denied_when_permission_expired(session: Session) -> None:
+    agent = _identity.register(session, "test-owner", AgentCreate(name="demo"))
+    perms = PermissionService(_identity)
+    expiry = FIXED_NOW + timedelta(hours=1)
+    perms.grant(session, agent.id, "test-owner", "market:read", "QQQ", expiry, FIXED_NOW)
+    perms.grant(session, agent.id, "test-owner", "report:create", "QQQ", expiry, FIXED_NOW)
+
+    executor = AgentExecutor(perms, AuditService(), _identity)
+    with pytest.raises(ForbiddenError) as exc:
+        executor.execute_task(
+            session, agent.id, "test-owner", _task_request(), FIXED_NOW + timedelta(hours=2)
+        )
+    assert exc.value.extra["reason"] == "permission_expired"
+    assert exc.value.extra["missing_permissions"]

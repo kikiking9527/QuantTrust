@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from datetime import datetime
 
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from ..db import AuditEvent, Report
@@ -63,18 +64,41 @@ class AgentExecutor:
         now = as_utc(now)
         agent = self._identity.get(session, agent_id, owner_id)
 
-        # Idempotency: one audit event per (agent, idempotency_key).
-        existing = session.scalar(
-            select(AuditEvent).where(
-                AuditEvent.agent_id == agent_id,
-                AuditEvent.idempotency_key == request.idempotency_key,
-            )
-        )
+        existing = self._find_existing(session, agent_id, request.idempotency_key)
         if existing is not None:
             return self._replay(session, existing, request)
 
+        try:
+            return self._execute(session, agent, agent_id, owner_id, request, now)
+        except IntegrityError:
+            # Concurrent same-key request won the unique idempotency guard.
+            # Roll back and replay the now-persisted result.
+            session.rollback()
+            existing = self._find_existing(session, agent_id, request.idempotency_key)
+            if existing is not None:
+                return self._replay(session, existing, request)
+            raise
+
+    def _find_existing(self, session: Session, agent_id: str, key: str) -> AuditEvent | None:
+        return session.scalar(
+            select(AuditEvent).where(
+                AuditEvent.agent_id == agent_id,
+                AuditEvent.idempotency_key == key,
+            )
+        )
+
+    def _execute(
+        self,
+        session: Session,
+        agent,
+        agent_id: str,
+        owner_id: str,
+        request: TaskRequest,
+        now: datetime,
+    ) -> TaskExecution:
         scopes = self._required_scopes(request)
         decisions: list[dict] = []
+        failures: list[dict] = []
         for action, resource in scopes:
             decision = self._permissions.evaluate(
                 session, agent_id, owner_id, action, resource, now
@@ -89,27 +113,28 @@ class AgentExecutor:
                 }
             )
             if not decision["allowed"]:
-                denial = self._audit.record_denial(
-                    session,
-                    agent,
-                    request.task,
-                    request.symbol,
-                    decisions,
-                    decision["reason"],
-                    request.idempotency_key,
-                    now,
+                failures.append(
+                    {"action": action, "resource": resource, "reason": decision["reason"]}
                 )
-                raise ForbiddenError(
-                    "permission_denied",
-                    "Required permission is missing.",
-                    reason=decision["reason"],
-                    audit_id=denial.id,
-                    missing_permissions=[
-                        {"action": d["action"], "resource": d["resource"], "reason": d["reason"]}
-                        for d in decisions
-                        if not d["allowed"]
-                    ],
-                )
+
+        if failures:
+            denial = self._audit.record_denial(
+                session,
+                agent,
+                request.task,
+                request.symbol,
+                decisions,
+                failures[0]["reason"],
+                request.idempotency_key,
+                now,
+            )
+            raise ForbiddenError(
+                "permission_denied",
+                "Required permission is missing.",
+                reason=failures[0]["reason"],
+                audit_id=denial.id,
+                missing_permissions=failures,
+            )
 
         report = analyze_public_market_snapshot(request.symbol)
         event = self._audit.create_success_event(
@@ -148,16 +173,24 @@ class AgentExecutor:
                 "idempotency_key was already used for a different request.",
             )
         if event.outcome == "denied":
+            missing = [
+                {"action": d["action"], "resource": d["resource"], "reason": d["reason"]}
+                for d in (event.authorization_json or [])
+                if not d.get("allowed", False)
+            ]
             raise ForbiddenError(
                 "permission_denied",
                 "Required permission is missing.",
                 reason=event.reason or "denied",
                 audit_id=event.id,
+                missing_permissions=missing,
             )
-        report: dict = {}
         report_row = session.scalar(select(Report).where(Report.audit_id == event.id))
-        if report_row is not None:
-            report = json.loads(report_row.canonical_json)
+        if report_row is None:
+            raise UnprocessableError(
+                "report_missing", "Report storage missing for this audit event."
+            )
+        report: dict = json.loads(report_row.canonical_json)
         return TaskExecution(
             report=report,
             audit=event,

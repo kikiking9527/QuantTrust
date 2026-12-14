@@ -1,7 +1,7 @@
 from collections.abc import Generator
 
 from fastapi import Depends
-from sqlalchemy import create_engine, inspect, text
+from sqlalchemy import create_engine, event, inspect, text
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -12,6 +12,14 @@ _engine: Engine | None = None
 _session_factory: sessionmaker[Session] | None = None
 
 
+def _enable_sqlite_foreign_keys(engine: Engine) -> None:
+    @event.listens_for(engine, "connect")
+    def _set_pragma(dbapi_connection, _record) -> None:
+        cursor = dbapi_connection.cursor()
+        cursor.execute("PRAGMA foreign_keys=ON")
+        cursor.close()
+
+
 def get_engine(settings: Settings) -> Engine:
     global _engine
     if _engine is None:
@@ -19,6 +27,8 @@ def get_engine(settings: Settings) -> Engine:
         if settings.database_url.startswith("sqlite"):
             connect_args["check_same_thread"] = False
         _engine = create_engine(settings.database_url, connect_args=connect_args)
+        if settings.database_url.startswith("sqlite"):
+            _enable_sqlite_foreign_keys(_engine)
     return _engine
 
 

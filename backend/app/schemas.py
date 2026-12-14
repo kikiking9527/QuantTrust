@@ -119,6 +119,8 @@ class AuditRead(BaseModel):
     resource: str
     outcome: Literal["success", "denied"]
     reason: str | None = None
+    permission_id: str | None = None
+    authorization: list[dict] | None = None
     report: dict | None = None
     report_sha256: str
     created_at: datetime
@@ -148,5 +150,5 @@ class VerifyResponse(BaseModel):
     verification_scope: str = "local_mock_and_offchain"
     stored_digest: str
     recomputed_digest: str | None = None
-    anchor_match: bool
+    has_mock_anchor: bool
     message: str | None = None

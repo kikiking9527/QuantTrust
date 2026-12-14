@@ -200,6 +200,8 @@ def _audit_read(event: AuditEvent, report: dict | None) -> AuditRead:
         resource=event.resource,
         outcome=event.outcome,
         reason=event.reason,
+        permission_id=event.permission_id,
+        authorization=event.authorization_json,
         report=report,
         report_sha256=event.report_sha256,
         created_at=as_utc(event.created_at),

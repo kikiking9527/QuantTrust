@@ -20,10 +20,16 @@ QuantTrust gives an AI agent a registered identity, requires explicit scoped aut
 ## Status
 The end-to-end core workflow is implemented end to end (off-chain, with an explicitly labelled `MOCK` chain anchor): Vue 3 + TypeScript frontend, a FastAPI backend with SQLite persistence, agent identity registration and listing, scoped permission grant/list/revoke, a server-side deny-by-default authorization policy, a deterministic demo research agent, protected task execution, and audit events with a canonical SHA-256 digest plus a mock anchor. The backend is authoritative — owners are bound on the server (not accepted from clients), every authorization decision returns an explicit allow/deny with a reason, and no live chain write is performed. Real ME Network anchoring is the next step. Do not describe any chain integration as live until a real ME Network transaction has been confirmed and independently inspected.
 
+## API endpoints
+- `POST /api/agents`, `GET /api/agents`, `GET /api/agents/{id}`, `POST /api/agents/{id}/disable`
+- `POST /api/agents/{id}/permissions`, `GET /api/agents/{id}/permissions`, `DELETE /api/permissions/{id}`
+- `POST /api/agents/{id}/tasks` (protected execution; idempotent via `idempotency_key`)
+- `GET /api/audit/{id}`, `POST /api/audit/{id}/verify`
+
 ## Repository structure
 - `frontend/` — Vue dashboard
-- `backend/` — FastAPI services and permission enforcement
-- `agent/` — demo agent (planned)
+- `backend/` — FastAPI services, permission enforcement, and the in-process deterministic demo agent (`app/demo_agent.py`)
+- `agent/` — separate agent runtime (planned; the LLM-backed agent behind an interface)
 - `contracts/` — Solidity contracts and tests (planned)
 - `docs/` — network notes, demo, and deployment documentation
 

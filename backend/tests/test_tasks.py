@@ -162,6 +162,26 @@ def test_task_rejects_unknown_symbol(client: TestClient) -> None:
     assert resp.status_code == 422
 
 
+def test_task_denied_reports_all_missing_scopes(client: TestClient) -> None:
+    agent_id = _create_agent(client)  # no permissions granted
+    resp = client.post(f"/api/agents/{agent_id}/tasks", json=_payload("k"))
+    assert resp.status_code == 403
+    detail = resp.json()["detail"]
+    assert detail["missing_permissions"] == [
+        {"action": "market:read", "resource": "QQQ", "reason": "permission_missing"},
+        {"action": "report:create", "resource": "QQQ", "reason": "permission_missing"},
+    ]
+
+
+def test_task_rejects_extra_field(client: TestClient) -> None:
+    agent_id = _create_agent(client)
+    _grant_full(client, agent_id)
+    resp = client.post(
+        f"/api/agents/{agent_id}/tasks", json={**_payload("k"), "owner_id": "evil"}
+    )
+    assert resp.status_code == 422
+
+
 def test_same_key_different_request_is_conflict(session: Session) -> None:
     agent = _identity.register(session, "test-owner", AgentCreate(name="demo"))
     session.add(

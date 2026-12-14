@@ -51,9 +51,9 @@ FastAPI Backend  <------> SQLite (MVP metadata and report references)
 ### AuditService
 - Canonicalizes JSON using a documented deterministic serialization.
 - Computes SHA-256 over exact canonical bytes.
-- Stores report off-chain.
-- Calls chain adapter to anchor digest and minimal metadata.
-- Provides a verification method that recomputes digest and compares it with the chain record.
+- Stores the exact canonical JSON off-chain (in a local `reports` table).
+- Calls chain adapter to anchor digest and minimal metadata (mock only until ME Network parameters are verified).
+- Provides a verification method that recomputes the digest from the stored canonical text and compares it with the recorded digest. This is a **local off-chain + mock** verification, not an independent chain read; it does not prove truth, authorship, or on-chain integrity.
 
 ### ChainAdapter
 - Abstract interface for chain reads/writes.
@@ -113,6 +113,14 @@ All mutating endpoints must authenticate/identify the acting owner in the MVP. I
 - `chain_tx_hash` (nullable)
 - `chain_event_ref` (nullable)
 - `chain_status`
+- `idempotency_key` (nullable; unique per `(agent_id, idempotency_key)` when present)
+- `authorization_json` (nullable; the per-scope authorization decisions)
+
+### Report
+- `id` (UUID)
+- `audit_id` (unique FK to `audit_events.id`)
+- `canonical_json` (the exact canonical JSON text, off-chain)
+- `created_at`
 
 ## 6. Security and privacy
 - Use environment variables for secrets; commit `.env.example`, never `.env`.

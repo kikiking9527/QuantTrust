@@ -7,17 +7,20 @@ labelled ``chain_status="mock"`` and never presented as a live chain record.
 
 import hashlib
 import json
+import logging
 from datetime import datetime
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..audit import canonical_json
-from ..chain import get_chain_adapter
+from ..chain import chain_mode, get_chain_adapter
 from ..chain.base import AnchorReceipt
 from ..config import get_settings
 from ..db import Agent, AuditEvent, Report
 from . import NotFoundError, as_utc
+
+logger = logging.getLogger(__name__)
 
 
 def _sha256_text(text: str) -> str:
@@ -27,17 +30,22 @@ def _sha256_text(text: str) -> str:
 class AuditService:
     """Canonicalize, hash, store and (mock-)anchor audit records."""
 
-    def __init__(self, adapter_factory=get_chain_adapter) -> None:
+    def __init__(self, adapter_factory=get_chain_adapter, settings_factory=get_settings) -> None:
         self._adapter_factory = adapter_factory
+        self._settings_factory = settings_factory
+
+    def _chain_mode(self) -> str:
+        return chain_mode(self._settings_factory())
 
     def _safe_anchor(
         self, audit_id: str, agent_id: str, digest: str, timestamp: int
     ) -> AnchorReceipt | None:
         """Anchor and swallow adapter failures; never fake a live receipt."""
         try:
-            adapter = self._adapter_factory(get_settings())
+            adapter = self._adapter_factory(self._settings_factory())
             return adapter.anchor_audit(audit_id, agent_id, digest, timestamp)
-        except Exception:
+        except Exception as exc:  # noqa: BLE001 - report status, not crash
+            logger.warning("Audit anchor failed for %s: %s", audit_id, type(exc).__name__)
             return None
 
     def create_success_event(
@@ -77,13 +85,21 @@ class AuditService:
         event.report_storage_ref = report_row.id
         session.commit()
 
-        # Mock anchor. Only accept a clearly-labelled mock receipt; otherwise
-        # mark failed but keep the off-chain report and audit event.
+        # Anchoring is only meaningful in mock mode. When the chain adapter is
+        # disabled (e.g. ``me_network`` unverified), leave the event off-chain
+        # rather than labelling a non-attempt as a failure.
+        if self._chain_mode() != "mock":
+            session.commit()
+            session.refresh(event)
+            return event
+
         receipt = self._safe_anchor(event.id, agent.id, digest, int(now.timestamp()))
         if (
             receipt is not None
             and receipt.is_mock
+            and receipt.status == "mock"
             and receipt.tx_hash.startswith("MOCK-")
+            and receipt.event_ref.startswith("MOCK-")
         ):
             event.chain_tx_hash = receipt.tx_hash
             event.chain_event_ref = receipt.event_ref
@@ -142,7 +158,7 @@ class AuditService:
         return event, report
 
     def verify(self, session: Session, audit_id: str, owner_id: str) -> dict:
-        event, _report = self.get_audit(session, audit_id, owner_id)
+        event, _ = self.get_audit(session, audit_id, owner_id)
         stored_digest = event.report_sha256
         is_mock = event.chain_status == "mock"
         base = {
@@ -159,7 +175,7 @@ class AuditService:
                 "digest_match": False,
                 "verified": False,
                 "recomputed_digest": None,
-                "anchor_match": False,
+                "has_mock_anchor": False,
                 "message": "Denial event has no report to verify.",
             }
 
@@ -170,19 +186,29 @@ class AuditService:
                 "digest_match": False,
                 "verified": False,
                 "recomputed_digest": None,
-                "anchor_match": False,
+                "has_mock_anchor": False,
                 "message": "Report storage not found; cannot verify digest.",
             }
 
         recomputed = _sha256_text(report_row.canonical_json)
         digest_match = recomputed == stored_digest
-        anchor_match = is_mock and (event.chain_tx_hash or "").startswith("MOCK-")
-        verified = digest_match and is_mock
+        has_mock_anchor = is_mock and (event.chain_tx_hash or "").startswith("MOCK-")
+        verified = digest_match and has_mock_anchor
+
+        message = None
+        if not digest_match:
+            message = "Stored report does not match the recorded digest."
+        elif not has_mock_anchor:
+            message = (
+                "Digest matches, but no mock anchor is recorded; this is not an "
+                "independent chain verification."
+            )
+
         return {
             **base,
             "digest_match": digest_match,
             "verified": verified,
             "recomputed_digest": recomputed,
-            "anchor_match": anchor_match,
-            "message": None,
+            "has_mock_anchor": has_mock_anchor,
+            "message": message,
         }
