@@ -5,9 +5,9 @@ Deadline-driven solo build. Prioritize one end-to-end workflow over feature brea
 
 ## Phase 0 — Verify event/network requirements
 - [x] Confirm team registration and submission portal status for team `woodgatea`. (confirmed by team lead, 2026-12-14)
-- [ ] Confirm exact ME Network documentation and network parameters.
+- [ ] Confirm exact ME Network documentation and network parameters. (partially: RPC/chain ID/Ethermint/account model confirmed; open items in `docs/ME_NETWORK_NOTES.md`, questions drafted in `docs/ME_TEAM_QUESTIONS.md`)
 - [x] Confirm ME ID advanced verification status for every listed team member. (confirmed by team lead, 2026-12-14)
-- [ ] Confirm permitted test environment and test token process.
+- [ ] Confirm permitted test environment and test token process. (no self-service faucet found; request drafted in `docs/ME_TEAM_QUESTIONS.md`)
 - [ ] Create `docs/ME_NETWORK_NOTES.md` with source URLs and date checked. (file exists; chain parameters still TBD)
 
 ## Phase 1 — Repository and skeleton
@@ -29,9 +29,9 @@ Deadline-driven solo build. Prioritize one end-to-end workflow over feature brea
 - [x] Audit event and canonical output digest. (off-chain + MOCK anchor; real on-chain anchoring is Phase 3)
 
 ## Phase 3 — ME Network integration
-- [ ] Implement contract(s) using verified ME Network parameters.
-- [ ] Add Foundry tests.
-- [ ] Deploy to the appropriate network.
+- [x] Implement the audit-anchor contract. (`contracts/src/QuantTrustAuditAnchor.sol`; identity/permission state stays off-chain per `ARCHITECTURE.md`)
+- [x] Add Foundry tests. (22 passed; `contracts/test/QuantTrustAuditAnchor.t.sol`)
+- [ ] Deploy to the appropriate network. (blocked by the integration gate; see `docs/ME_TEAM_QUESTIONS.md`)
 - [ ] Record actual contract address and deployment transaction.
 - [ ] Anchor an audit digest.
 - [ ] Verify transaction receipt and read back the record/event.
