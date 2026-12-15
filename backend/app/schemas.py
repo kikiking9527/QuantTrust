@@ -124,7 +124,7 @@ class AuditRead(BaseModel):
     report: dict | None = None
     report_sha256: str
     created_at: datetime
-    chain_status: Literal["offchain", "mock", "failed"]
+    chain_status: Literal["offchain", "mock", "confirmed", "failed"]
     chain_tx_hash: str | None = None
     chain_event_ref: str | None = None
     is_mock: bool
@@ -135,7 +135,7 @@ class TaskResponse(BaseModel):
 
     report: dict
     audit: AuditRead
-    chain_status: Literal["offchain", "mock", "failed"]
+    chain_status: Literal["offchain", "mock", "confirmed", "failed"]
     is_mock: bool
 
 
@@ -143,7 +143,7 @@ class VerifyResponse(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     audit_id: str
-    chain_status: Literal["offchain", "mock", "failed"]
+    chain_status: Literal["offchain", "mock", "confirmed", "failed"]
     is_mock: bool
     digest_match: bool
     verified: bool
@@ -151,4 +151,10 @@ class VerifyResponse(BaseModel):
     stored_digest: str
     recomputed_digest: str | None = None
     has_mock_anchor: bool
+    # Independent chain check: reads the record back from the contract and
+    # compares the anchored digest with the stored one. False whenever the
+    # anchor is mock, failed, or absent — never assumed from a transaction hash.
+    onchain_verified: bool = False
+    onchain_digest: str | None = None
+    onchain_error: str | None = None
     message: str | None = None

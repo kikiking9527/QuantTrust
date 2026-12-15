@@ -72,6 +72,66 @@ class ChainReadNotImplemented(ChainError):
         self.method = method
 
 
+class ChainWriteDisabled(ChainError):
+    """A live write was requested but the deployment is not configured for it.
+
+    Fail closed: a broadcast requires an RPC URL, a chain ID, a contract
+    address, a signer key, and ``allow_live_chain_write``. Any missing piece
+    means we do not send anything.
+    """
+
+    code = "chain_write_disabled"
+
+    def __init__(self, missing: str) -> None:
+        super().__init__(f"Live chain writes are disabled: {missing}.")
+        self.missing = missing
+
+
+class ChainPayloadError(ChainError):
+    """The payload to anchor is malformed (bad digest, empty ID, bad timestamp)."""
+
+    code = "chain_payload_error"
+
+    def __init__(self, detail: str) -> None:
+        super().__init__(f"Invalid anchor payload: {detail}.")
+        self.detail = detail
+
+
+class ChainTxFailed(ChainError):
+    """The transaction was mined but failed (or could not be sent)."""
+
+    code = "chain_tx_failed"
+
+    def __init__(self, tx_hash: str, detail: str) -> None:
+        super().__init__(f"Transaction {tx_hash} failed: {detail}.")
+        self.tx_hash = tx_hash
+        self.detail = detail
+
+
+class ChainReceiptTimeout(ChainError):
+    """No receipt arrived within the configured timeout; state is NOT confirmed."""
+
+    code = "chain_receipt_timeout"
+
+    def __init__(self, tx_hash: str, seconds: float) -> None:
+        super().__init__(
+            f"No receipt for {tx_hash} within {seconds:.0f}s; the anchor is not "
+            "confirmed and must not be reported as anchored."
+        )
+        self.tx_hash = tx_hash
+        self.seconds = seconds
+
+
+class ChainReadbackMismatch(ChainError):
+    """The chain state does not match what we intended to write."""
+
+    code = "chain_readback_mismatch"
+
+    def __init__(self, detail: str) -> None:
+        super().__init__(f"On-chain readback mismatch: {detail}.")
+        self.detail = detail
+
+
 __all__ = [
     "ChainError",
     "ChainConfigError",
@@ -80,4 +140,9 @@ __all__ = [
     "ChainRpcError",
     "ChainWriteNotImplemented",
     "ChainReadNotImplemented",
+    "ChainWriteDisabled",
+    "ChainPayloadError",
+    "ChainTxFailed",
+    "ChainReceiptTimeout",
+    "ChainReadbackMismatch",
 ]

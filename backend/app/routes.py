@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from sqlalchemy.orm import Session
 
-from .chain import chain_mode
+from .chain import chain_mode, chain_write_available
 from .config import Settings, get_settings
 from .database import get_engine, get_session
 from .db import Agent, AuditEvent, Permission, utcnow
@@ -39,7 +39,7 @@ def health() -> dict:
         "status": "ok",
         "chain_adapter": settings.chain_adapter,
         "chain_mode": mode,
-        "chain_write_available": mode == "mock",
+        "chain_write_available": chain_write_available(settings),
     }
 
 
@@ -51,7 +51,7 @@ def api_status() -> dict:
         "service": "QuantTrust",
         "api_version": "0.1",
         "chain_mode": mode,
-        "chain_write_available": mode == "mock",
+        "chain_write_available": chain_write_available(settings),
     }
 
 

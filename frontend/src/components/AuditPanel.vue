@@ -42,6 +42,12 @@ function toMessage(cause: unknown): string {
   return cause instanceof ApiError ? cause.message : String(cause)
 }
 
+function verifyLabel(verification: VerifyResponse): string {
+  if (verification.onchain_verified) return 'VERIFIED (ON-CHAIN READBACK)'
+  if (verification.verified) return 'VERIFIED (LOCAL MOCK)'
+  return 'NOT VERIFIED'
+}
+
 async function inspect(auditId: string) {
   if (openId.value === auditId) {
     openId.value = null
@@ -145,9 +151,13 @@ const authorizationRows = (audit: AuditRead): Array<Record<string, unknown>> =>
             <div v-if="verification" class="subpanel verify">
               <div class="row">
                 <StatusPill
-                  :label="verification.verified ? 'VERIFIED (LOCAL)' : 'NOT VERIFIED'"
-                  :tone="verification.verified ? 'ok' : 'warn'"
-                  title="Digest match is checked against the stored off-chain report."
+                  :label="verifyLabel(verification)"
+                  :tone="verification.onchain_verified ? 'ok' : 'warn'"
+                  :title="
+                    verification.onchain_verified
+                      ? 'The anchored digest was read back from the contract and matches.'
+                      : 'No independent chain check succeeded for this record.'
+                  "
                 />
                 <span class="muted small mono">scope: {{ verification.verification_scope }}</span>
               </div>
@@ -172,17 +182,30 @@ const authorizationRows = (audit: AuditRead): Array<Record<string, unknown>> =>
                   <tr>
                     <th>Independent chain check</th>
                     <td class="mono">
-                      {{ verification.chain_status === 'confirmed' ? 'yes' : 'no' }}
+                      {{ verification.onchain_verified ? 'yes (read back)' : 'no' }}
+                      <span v-if="verification.onchain_error" class="muted small">
+                        · {{ verification.onchain_error }}
+                      </span>
                     </td>
+                  </tr>
+                  <tr v-if="verification.onchain_digest">
+                    <th>On-chain digest</th>
+                    <td class="hash">{{ verification.onchain_digest }}</td>
                   </tr>
                 </tbody>
               </table>
               <p v-if="verification.message" class="note">{{ verification.message }}</p>
-              <p class="note">
+              <p v-if="verification.onchain_verified" class="note">
+                The contract returned this digest for the audit id, and it matches the stored
+                report digest. This proves the commitment exists on the configured chain and was
+                written by the contract's authorized writer — it does not prove the report is
+                correct or that the timestamp is truthful.
+              </p>
+              <p v-else class="note">
                 This result compares the stored report with the stored digest. It is
-                <strong>not</strong> a ME Network verification: the anchor is
-                <code>{{ verification.chain_status }}</code>, so nothing has been read back from a
-                chain.
+                <strong>not</strong> a chain verification: the anchor is
+                <code>{{ verification.chain_status }}</code>, so no matching record was read back
+                from a contract.
               </p>
             </div>
             <div v-else-if="verifyError" class="banner error">{{ verifyError }}</div>

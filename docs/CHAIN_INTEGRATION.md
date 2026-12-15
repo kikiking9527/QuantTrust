@@ -43,27 +43,37 @@ tested.
 
 - `backend/app/chain/base.py` defines synchronous `ChainAdapter` methods,
   including `anchor_audit(...) -> AnchorReceipt` and `read_audit(...)`.
-- `AnchorReceipt` currently contains `tx_hash`, `event_ref`, `status`, and
-  `is_mock`.
+- `AnchorReceipt` contains `tx_hash`, `event_ref`, `status`, and `is_mock`.
+  Live statuses are `confirmed` and `already_anchored`; the mock status is
+  `mock`.
 - `backend/app/chain/mock.py` stores audit anchors only in process memory and
   returns `MOCK-`-prefixed identifiers.
-- `backend/app/chain/__init__.py` refuses `me_network` because no live adapter
-  exists and network parameters have not been verified.
+- `backend/app/chain/me_network.py` is the live adapter. It validates the EVM
+  numeric chain ID, reads anchors from the contract, and (only when explicitly
+  enabled) signs and broadcasts `anchorAudit`. Identity and permission writes
+  raise `ChainWriteNotImplemented` because that state stays off-chain by design.
+- A live broadcast requires a contract address, a signer key **and**
+  `QT_ALLOW_LIVE_CHAIN_WRITE=true`; otherwise `ChainWriteDisabled` is raised and
+  nothing is sent. `chain_write_available` reports this capability, and the API
+  status exposes it.
 - `backend/app/services/audit.py` writes the audit and report, commits them,
-  then calls the adapter. It handles adapter failure by setting `failed`.
-  Verification currently recomputes the report digest locally; it does not
-  read a live chain.
-- `AuditEvent.chain_status` is currently a free-form string with existing
-  values `offchain`, `mock`, and `failed`.
-- `backend/app/schemas.py` currently restricts API status values to those three
-  values.
+  then anchors. A live anchor is labelled `confirmed` only after a mined
+  receipt **and** a readback that matches the payload; any failure is `failed`,
+  and a read-only deployment stays `offchain` because nothing was attempted.
+  `verify()` re-reads the contract and reports `onchain_verified` separately
+  from the local digest match.
+- `AuditEvent.chain_status` is a free-form string with values `offchain`,
+  `mock`, `confirmed`, and `failed`.
+- `backend/app/schemas.py` restricts API status values to those four.
 - `backend/app/database.py` has small SQLite column-backfill logic, not a
   versioned migration framework.
-- `backend/app/routes.py` has `GET /api/audit/{audit_id}` and
-  `POST /api/audit/{audit_id}/verify`. The owner is currently the local demo
-  owner, not production authentication.
-- `frontend/src/App.vue` currently exposes health/API chain mode as `MOCK` or
-  `DISABLED`; it is not yet an audit-status dashboard.
+- `backend/app/routes.py` has `GET /api/audit/{audit_id}`,
+  `POST /api/audit/{audit_id}/verify`, and
+  `GET /api/agents/{agent_id}/audit`. The owner is the local demo owner, not
+  production authentication.
+- `frontend/` is the dashboard: it distinguishes `MOCK`, `OFF-CHAIN`,
+  `CONFIRMED`, `FAILED` per record and shows the on-chain readback result
+  separately from the local digest check.
 
 ## 2. ME Network adapter interface
 
@@ -426,6 +436,20 @@ readback are the minimum evidence for `confirmed` in the MVP. If a
 confirmation-depth requirement is configured, wait until it is met before
 marking confirmed. Do not infer the EVM confirmation rule from general Hub or
 CometBFT documentation.
+
+### Local EVM verification (not ME Network evidence)
+
+The full write path is exercised by `backend/tests/test_chain_anvil.py` against
+a local `anvil` chain started with `--chain-id 400` and the real compiled
+contract. These tests prove signing, broadcast, receipt handling, readback,
+duplicate no-op, conflict rejection, wrong-chain refusal and end-to-end
+access control. They are **local EVM** tests: they say nothing about ME Network
+behaviour and must never be cited as chain integration evidence. The dev
+private key is parsed from anvil's own startup output, never committed.
+
+What only a real ME transaction can still settle: whether the network accepts
+our `paris`-targeted bytecode, and the exact `eth_getTransactionReceipt` /
+finality semantics on ME.
 
 ## 5. Retry and idempotency
 

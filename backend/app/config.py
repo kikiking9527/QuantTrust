@@ -1,6 +1,6 @@
 from functools import lru_cache
 
-from pydantic import field_validator
+from pydantic import SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -27,6 +27,15 @@ class Settings(BaseSettings):
     evm_chain_id: int | None = None
     evm_contract_address: str | None = None
     evm_request_timeout_seconds: float = 10.0
+    # Live writes are denied by default: a broadcast needs BOTH a signer key and
+    # this explicit opt-in, mirroring ``allow_mock_chain``. Leaving it off keeps
+    # the adapter read-only even if a key happens to be present.
+    allow_live_chain_write: bool = False
+    # Dedicated testnet signer. ``SecretStr`` keeps it out of reprs, logs and
+    # tracebacks. Never commit a real key; load it from the environment.
+    evm_private_key: SecretStr | None = None
+    # Seconds to wait for a transaction receipt before failing as pending.
+    evm_receipt_timeout_seconds: float = 60.0
 
     @field_validator("demo_owner_id")
     @classmethod

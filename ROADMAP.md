@@ -32,6 +32,7 @@ Deadline-driven solo build. Prioritize one end-to-end workflow over feature brea
 - [x] Implement the audit-anchor contract. (`contracts/src/QuantTrustAuditAnchor.sol`; identity/permission state stays off-chain per `ARCHITECTURE.md`)
 - [x] Add Foundry tests. (22 passed; `contracts/test/QuantTrustAuditAnchor.t.sol`)
 - [x] Confirm ME Network testnet connection parameters. (`https://beta-hub-8545.explorer-testnet.me`, EVM chain ID `400`, `1 MEC = 10^18 wei`; official team reply + live probe, recorded in `docs/ME_NETWORK_NOTES.md`)
+- [x] Implement the live audit-anchor write path with receipt + readback verification. (audit anchors only; gated by `QT_ALLOW_LIVE_CHAIN_WRITE`; verified end to end on a local anvil EVM, not yet on ME Network)
 - [ ] Claim test MEC into the dedicated test wallet. (manual faucet step; blocks deployment)
 - [ ] Deploy to the appropriate network. (remaining blockers: test MEC, first-deployment `evmVersion` acceptance, receipt/finality semantics)
 - [ ] Record actual contract address and deployment transaction.

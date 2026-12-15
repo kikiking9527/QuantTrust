@@ -11,6 +11,8 @@ from ..db import new_id
 class MockChainAdapter(ChainAdapter):
     name = "mock"
     is_mock = True
+    # Local writes always "work"; the receipts are explicitly MOCK-prefixed.
+    chain_write_available = True
 
     def __init__(self) -> None:
         self._audits: dict[str, dict] = {}

@@ -30,7 +30,9 @@ defineProps<{
         :tone="health.chain_write_available ? 'ok' : 'muted'"
         :title="
           health.chain_write_available
-            ? 'Anchors are recorded by the mock adapter only.'
+            ? health.chain_mode === 'mock'
+              ? 'Anchors are recorded by the mock adapter only.'
+              : 'Each successful audit broadcasts a real signed transaction and is verified by readback.'
             : 'No adapter can write a chain commitment; audit events stay off-chain.'
         "
       />

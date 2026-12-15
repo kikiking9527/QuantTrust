@@ -27,7 +27,10 @@ const LEGEND = [
   { status: 'mock', emitted: 'produced by the mock adapter' },
   { status: 'offchain', emitted: 'default: database only' },
   { status: 'pending', emitted: 'not produced by this build' },
-  { status: 'confirmed', emitted: 'not produced by this build' },
+  {
+    status: 'confirmed',
+    emitted: 'requires a live adapter with a funded signer and writes enabled',
+  },
   { status: 'failed', emitted: 'anchor attempt failed' },
 ]
 
@@ -268,10 +271,11 @@ onMounted(async () => {
         </ul>
         <p class="note">
           Identity and permission state stay off-chain in this MVP; only an audit digest is meant
-          to be committed on ME Network. The current build records <code>MOCK</code> anchors only —
-          no transaction has been broadcast, and no explorer link is shown because the testnet
-          explorer URL template is unverified. A hash proves integrity against a known digest; it
-          does not prove authorship, correctness or originality.
+          to be committed on ME Network. This build records <code>MOCK</code> anchors by default;
+          <code>CONFIRMED</code> appears only after a real transaction is mined and read back from
+          the contract. No explorer link is shown because the testnet explorer URL template is
+          unverified. A hash proves integrity against a known digest; it does not prove authorship,
+          correctness or originality.
         </p>
       </section>
     </main>

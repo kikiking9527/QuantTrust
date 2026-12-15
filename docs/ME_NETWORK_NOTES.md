@@ -341,7 +341,7 @@ as of **2026-12-15**:
 | Solidity compiler + EVM hardfork compatibility confirmed | **PARTIAL** | `solc 0.8.24` / `evm_version = "paris"`, 0 `PUSH0` opcodes, 22 Foundry tests pass locally. No official supported range is published, so acceptance is proven only by the first real deployment. |
 | Receipt lookup and on-chain readback method defined | **PARTIAL** | Readback via `getAudit`/`auditExists` is implemented in the contract and adapter; receipt/finality semantics for `eth_getTransactionReceipt` on this chain are unconfirmed until our first transaction |
 | Canonical explorer host and URL patterns confirmed before generating explorer links | **OPEN (mitigated)** | Patterns unconfirmed → the product renders **no** links at all, rather than a guessed one |
-| Pending/confirmed/failed lifecycle and idempotent retry tested against the real testnet | **OPEN** | Mock-backed lifecycle tests pass; no real transaction exists yet |
+| Pending/confirmed/failed lifecycle and idempotent retry tested against the real testnet | **OPEN (locally proven)** | `backend/tests/test_chain_anvil.py` exercises the full lifecycle against a local anvil EVM (chain ID 400) with the real contract: confirmed receipt, readback, duplicate no-op, conflict rejection, wrong-chain refusal, non-writer rejection. That is local evidence only, not ME Network evidence. |
 | Test MEC present in the dedicated wallet | **OPEN — human step** | Faucet requires an email verification code; cannot be automated |
 | Every live transaction manually authorized and independently verifiable | **POLICY IN PLACE** | No broadcast is attempted without an explicit go-ahead; nothing is recorded until it exists on chain |
 

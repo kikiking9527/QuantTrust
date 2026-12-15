@@ -88,6 +88,9 @@ export interface VerifyResponse {
   stored_digest: string
   recomputed_digest: string | null
   has_mock_anchor: boolean
+  onchain_verified: boolean
+  onchain_digest: string | null
+  onchain_error: string | null
   message: string | null
 }
 

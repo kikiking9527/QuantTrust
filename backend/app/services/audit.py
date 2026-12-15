@@ -85,11 +85,17 @@ class AuditService:
         event.report_storage_ref = report_row.id
         session.commit()
 
-        # Anchoring is only meaningful in mock mode. When the chain adapter is
-        # not mock (live read-only or disabled), leave the event off-chain
-        # rather than labelling a non-attempt as a failure.
-        if self._chain_mode() != "mock":
-            session.commit()
+        # Anchoring depends on the effective chain mode. Each outcome is labelled
+        # from evidence, never optimistically:
+        #   mock        -> "mock"      (explicit MOCK- receipt)
+        #   live+write   -> "confirmed" (real tx hash + on-chain readback) or "failed"
+        #   live, no key -> "offchain"  (no attempt was made; not a failure)
+        mode = self._chain_mode()
+        if mode == "live":
+            self._anchor_live(session, event, agent, digest, now)
+            return event
+
+        if mode != "mock":
             session.refresh(event)
             return event
 
@@ -109,6 +115,58 @@ class AuditService:
         session.commit()
         session.refresh(event)
         return event
+
+    def _anchor_live(
+        self, session: Session, event: AuditEvent, agent: Agent, digest: str, now: datetime
+    ) -> None:
+        """Attempt a real chain write and label the outcome from actual evidence.
+
+        ``confirmed`` requires a non-mock receipt with a real transaction hash.
+        A read-only deployment (no signer, no contract, or writes disabled)
+        leaves the event ``offchain`` because nothing was attempted, and only an
+        actual attempted failure is labelled ``failed``.
+        """
+        try:
+            adapter = self._adapter_factory(self._settings_factory())
+        except Exception as exc:  # noqa: BLE001 - configuration, not a chain failure
+            logger.warning("Live chain adapter unavailable: %s", type(exc).__name__)
+            event.chain_status = "offchain"
+            session.commit()
+            session.refresh(event)
+            return
+
+        if not getattr(adapter, "chain_write_available", False):
+            # Read-only deployment: say so instead of implying an attempt failed.
+            event.chain_status = "offchain"
+            session.commit()
+            session.refresh(event)
+            return
+
+        try:
+            receipt = adapter.anchor_audit(
+                event.id, agent.id, digest, int(now.timestamp())
+            )
+        except Exception as exc:  # noqa: BLE001 - report status, not crash
+            logger.warning("Live anchor failed for %s: %s", event.id, type(exc).__name__)
+            event.chain_status = "failed"
+            session.commit()
+            session.refresh(event)
+            return
+
+        if receipt.is_mock:
+            # Defensive: a mock receipt must never be recorded as on-chain.
+            logger.error("Live adapter returned a mock receipt for %s", event.id)
+            event.chain_status = "failed"
+        elif receipt.status in {"confirmed", "already_anchored"} and (
+            receipt.tx_hash or receipt.status == "already_anchored"
+        ):
+            event.chain_status = "confirmed"
+            event.chain_tx_hash = receipt.tx_hash or None
+            event.chain_event_ref = receipt.event_ref or None
+        else:
+            event.chain_status = "failed"
+        session.commit()
+        session.refresh(event)
 
     def record_denial(
         self,
@@ -181,17 +239,39 @@ class AuditService:
         event, _ = self.get_audit(session, audit_id, owner_id)
         stored_digest = event.report_sha256
         is_mock = event.chain_status == "mock"
+        is_live = event.chain_status == "confirmed"
         base = {
             "audit_id": event.id,
             "chain_status": event.chain_status,
             "is_mock": is_mock,
-            "verification_scope": "local_mock_and_offchain",
+            "verification_scope": (
+                "onchain_and_offchain" if is_live else "local_mock_and_offchain"
+            ),
             "stored_digest": stored_digest,
+        }
+
+        # A live anchor is only "verified" after an independent read of the
+        # contract. The stored transaction hash is never treated as proof.
+        onchain_digest: str | None = None
+        onchain_error: str | None = None
+        if is_live:
+            record, error = self._read_onchain(event.id)
+            if error is not None:
+                onchain_error = error
+            elif record is None:
+                onchain_error = "not_anchored"
+            else:
+                onchain_digest = record["output_digest"]
+        onchain_base = {
+            "onchain_digest": onchain_digest,
+            "onchain_error": onchain_error,
+            "onchain_verified": False,
         }
 
         if event.outcome == "denied":
             return {
                 **base,
+                **onchain_base,
                 "digest_match": False,
                 "verified": False,
                 "recomputed_digest": None,
@@ -203,6 +283,7 @@ class AuditService:
         if report_row is None:
             return {
                 **base,
+                **onchain_base,
                 "digest_match": False,
                 "verified": False,
                 "recomputed_digest": None,
@@ -213,22 +294,51 @@ class AuditService:
         recomputed = _sha256_text(report_row.canonical_json)
         digest_match = recomputed == stored_digest
         has_mock_anchor = is_mock and (event.chain_tx_hash or "").startswith("MOCK-")
-        verified = digest_match and has_mock_anchor
+        onchain_verified = onchain_digest is not None and onchain_digest == stored_digest
+        verified = digest_match and (has_mock_anchor or onchain_verified)
 
         message = None
         if not digest_match:
             message = "Stored report does not match the recorded digest."
+        elif is_live and not onchain_verified:
+            message = (
+                "Digest matches locally, but the on-chain readback did not "
+                f"confirm it ({onchain_error or 'digest differs'})."
+            )
+        elif is_live:
+            message = None
         elif not has_mock_anchor:
             message = (
-                "Digest matches, but no mock anchor is recorded; this is not an "
+                "Digest matches, but no anchor is recorded; this is not an "
                 "independent chain verification."
             )
 
         return {
             **base,
+            **onchain_base,
+            "onchain_verified": onchain_verified,
             "digest_match": digest_match,
             "verified": verified,
             "recomputed_digest": recomputed,
             "has_mock_anchor": has_mock_anchor,
             "message": message,
         }
+
+    def _read_onchain(self, audit_id: str) -> tuple[dict | None, str | None]:
+        """Read the anchored record from the contract. Returns (record, error).
+
+        Errors are returned as short codes, never as raw exceptions, so no RPC
+        URL or key material can leak into an API response.
+        """
+        try:
+            adapter = self._adapter_factory(self._settings_factory())
+        except Exception as exc:  # noqa: BLE001
+            return None, f"adapter_unavailable:{type(exc).__name__}"
+        if getattr(adapter, "is_mock", True):
+            return None, "no_live_adapter"
+        if not getattr(adapter, "contract_configured", False):
+            return None, "no_contract_configured"
+        try:
+            return adapter.read_audit(audit_id), None
+        except Exception as exc:  # noqa: BLE001
+            return None, f"read_failed:{type(exc).__name__}"

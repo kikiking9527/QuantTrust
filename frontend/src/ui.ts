@@ -21,10 +21,10 @@ export function chainModeBadge(mode: ChainMode | string | undefined): Badge {
   }
   if (mode === 'live') {
     return {
-      label: 'LIVE (read-only)',
+      label: 'LIVE',
       tone: 'accent',
       title:
-        'A real ME Network RPC is configured, but the anchor write path is not implemented. No transaction is broadcast.',
+        'A real ME Network RPC is configured. Whether a transaction can be sent is shown separately as ANCHOR WRITE.',
     }
   }
   return {
@@ -57,7 +57,9 @@ export function chainStatusBadge(
     return {
       label: 'CONFIRMED',
       tone: 'ok',
-      title: 'Anchored in a mined ME Network block.',
+      title:
+        'Mined on the configured chain and read back from the contract. ' +
+        'Only produced with a live adapter and writes enabled.',
     }
   }
   if (status === 'failed') {
