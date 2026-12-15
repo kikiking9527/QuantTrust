@@ -50,14 +50,14 @@ Deadline-driven solo build. Prioritize one end-to-end workflow over feature brea
 - [x] Responsive layout and clear empty/error/loading states.
 
 ## Phase 5 — Submission
-- [ ] English README with problem, solution, architecture, setup, and ME integration.
-- [ ] Public repository or evaluator access to private repository.
-- [ ] Final commit hash recorded.
-- [ ] Online demo or reproducible local run instructions.
-- [ ] 3–5 minute English demo or English subtitles.
-- [ ] Actual ME Network contract/transaction/call evidence.
-- [ ] Final submission uses team name `woodgatea` and team captain's ME ID.
-- [ ] Check every claim against working evidence.
+- [x] English README with problem, solution, architecture, setup, and ME integration.
+- [ ] Public repository or evaluator access to private repository. (user action: confirm repo visibility/access)
+- [ ] Final commit hash recorded. (fill in `docs/SUBMISSION.md` at submit time)
+- [x] Online demo or reproducible local run instructions. (local run instructions in `README.md`; no hosted demo)
+- [ ] 3–5 minute English demo or English subtitles. (script ready: `docs/DEMO_SCRIPT.md`; recording still to do)
+- [x] Actual ME Network contract/transaction/call evidence. (deploy `0x09435a…dc7f`, anchor `0xf5ec0e…32d7`; `docs/ME_NETWORK_NOTES.md`)
+- [ ] Final submission uses team name `woodgatea` and team captain's ME ID. (user action: submission form)
+- [x] Check every claim against working evidence. (claim-to-evidence table in `docs/SUBMISSION.md`)
 
 ## Demo script (target 3–5 minutes)
 1. Show QuantTrust dashboard and explain the trust problem.

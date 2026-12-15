@@ -36,8 +36,8 @@ An audit-anchor contract is deployed on the ME **testnet** at `0xeA9A5a50Ded88a1
 - `frontend/` — Vue dashboard (`src/api.ts` typed client, `src/components/` panels)
 - `backend/` — FastAPI services, permission enforcement, and the in-process deterministic demo agent (`app/demo_agent.py`)
 - `agent/` — separate agent runtime (planned; the LLM-backed agent behind an interface)
-- `contracts/` — audit-anchor Solidity contract and Foundry tests (not deployed)
-- `docs/` — network notes, chain integration design, and the pending ME team questions
+- `contracts/` — audit-anchor Solidity contract (deployed on ME testnet) and Foundry tests
+- `docs/` — ME network notes, chain design, demo script, and submission checklist
 
 ## Local setup
 Backend (Python 3.11+, uses `uv`):
@@ -59,7 +59,39 @@ npm run dev                          # http://localhost:5173
 
 The Vite dev server proxies `/api` and `/health` to the backend, so the frontend calls the backend same-origin by default. Leave `VITE_API_BASE` empty to use the proxy. If the backend is not on port 8000, set `VITE_PROXY_TARGET` when starting the dev server (e.g. `VITE_PROXY_TARGET=http://127.0.0.1:8010 npm run dev`). Direct cross-origin calls are not supported yet (no CORS configured).
 
-The chain adapter defaults to an explicitly labeled `MOCK` implementation. Live ME Network writes stay disabled until the network parameters in `docs/ME_NETWORK_NOTES.md` are verified.
+The chain adapter defaults to an explicitly labeled `MOCK` implementation. A live adapter validates the numeric EVM chain ID before signing, and live writes stay denied unless explicitly enabled (see below).
+
+## ME Network integration
+Confirmed testnet parameters (recorded with sources in `docs/ME_NETWORK_NOTES.md`):
+
+| Parameter | Value |
+|---|---|
+| EVM JSON-RPC | `https://beta-hub-8545.explorer-testnet.me` |
+| EVM chain ID | `400` (`0x190`); `mechain_400-1` is the Cosmos chain ID |
+| Gas token | `umec`; `1 MEC = 10^8 umec = 10^18 wei` |
+
+Real testnet evidence (not a mock):
+
+| Item | Value |
+|---|---|
+| Audit-anchor contract | `0xeA9A5a50Ded88a110c0b12d6E6c8B161994c6E78` |
+| Deployment tx / block | `0x09435aa045c571629b992860db1a4696c3358f8c707aa7eb1da031940639dc7f` / `5860977` |
+| Anchored audit tx / block | `0xf5ec0e30bb5f564ba58a3fd259795920d5516822585b23a23a5a188bff6c32d7` / `5860990` |
+
+The anchor was independently read back with `cast call … getAudit(bytes32)`,
+which returned the same digest the backend stored. Testnet may reset, so the
+contract address is ephemeral.
+
+Live writes are **denied by default**. Enabling them requires
+`QT_ALLOW_LIVE_CHAIN_WRITE=true`, a contract address and a dedicated testnet
+signer; see `backend/.env.example`.
+
+## Documentation
+- `docs/DEMO_SCRIPT.md` — 3–5 minute demo narration and exact UI steps.
+- `docs/SUBMISSION.md` — submission checklist and claim-to-evidence table.
+- `docs/ME_NETWORK_NOTES.md` — confirmed ME parameters, evidence, open items.
+- `docs/CHAIN_INTEGRATION.md` — chain workflow design (status model, readback).
+- `docs/ME_TEAM_QUESTIONS.md` — what was asked of the ME team and what was answered.
 
 ## Security
 Never commit private keys, seed phrases, access tokens, or `.env` files. Use a dedicated test wallet. Full prompts and reports remain off-chain.
