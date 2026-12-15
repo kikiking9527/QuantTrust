@@ -1,0 +1,35 @@
+1
+00:00:00,000 --> 00:00:05,300
+QuantTrust: verifiable identity, scoped permissions, and tamper-evident audit trails for AI agents.
+
+2
+00:00:05,300 --> 00:00:27,500
+Register the agent. The owner is bound by the server, never by the request.
+
+3
+00:00:27,500 --> 00:00:49,600
+Grant a narrow scope: market:read on QQQ.
+
+4
+00:00:49,600 --> 00:01:11,600
+And report:create. Every required scope is checked independently.
+
+5
+00:01:11,600 --> 00:01:49,200
+Execute the protected task. The report is hashed and the digest is anchored on ME Network.
+
+6
+00:01:49,200 --> 00:01:59,200
+CONFIRMED means a real testnet transaction was mined and read back from the contract.
+
+7
+00:01:59,200 --> 00:02:27,600
+Verify: the digest is recomputed and compared with the on-chain record.
+
+8
+00:02:27,600 --> 00:02:54,700
+Revoke report:create.
+
+9
+00:02:54,700 --> 00:03:20,000
+The same request is denied by the backend, with a structured reason. Deny by default.

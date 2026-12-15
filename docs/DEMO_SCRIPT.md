@@ -4,6 +4,28 @@ English narration script for the HARBOR 2026 submission video. Target runtime
 **≈4:10**. Exact UI actions are included so the recording can be done without
 improvisation.
 
+## Reference recording
+
+`docs/media/quanttrust_demo_reference.mp4` (3:20, silent, burned-in English
+subtitles) with a sidecar `docs/media/quanttrust_demo_reference.srt`.
+
+It is a scripted screen recording of the real dashboard against the ME testnet,
+made by driving the UI through this script. It is **not** the final video: it has
+no narration, the pacing is machine-driven, and the screen layout is whatever
+was open at the time. Use it as a storyboard and subtitle source, then record
+the final take with your own voice.
+
+How it was produced (no screen-recording permission is required on the machine
+that runs the demo):
+
+```sh
+scripts/demo_setup.sh                     # fresh environment, live chain
+screencapture -v -V240 -x /tmp/take.mov    # full-screen capture
+ffmpeg -ss <start> -to <end> -i /tmp/take.mov -vf "fps=10,scale=1920:-2" \
+       -c:v libx264 -crf 23 -an cut.mp4
+# subtitle layers rendered with Pillow, composited with ffmpeg overlay
+```
+
 Before recording, read "Setup for recording" and "What not to claim" below.
 
 ---

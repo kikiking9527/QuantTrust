@@ -14,7 +14,7 @@ is claimed before it exists.
 | Public repository or evaluator access to a private repository | **USER ACTION** | repository host / access settings |
 | Final commit hash recorded | **TODO at submit time** | fill in below |
 | Online demo or reproducible local run instructions | **DONE (local run)** | `README.md` § Local setup, `docs/DEMO_SCRIPT.md` |
-| 3–5 minute English demo or English subtitles | **SCRIPT DONE, RECORDING TODO** | `docs/DEMO_SCRIPT.md` |
+| 3–5 minute English demo or English subtitles | **REFERENCE DONE, FINAL RECORDING TODO** | `docs/media/quanttrust_demo_reference.mp4` (3:20, silent, English subtitles); script in `docs/DEMO_SCRIPT.md` |
 | Actual ME Network contract/transaction/call evidence | **DONE** | `docs/ME_NETWORK_NOTES.md` § First real ME Network evidence |
 | Team name `woodgatea` and captain's ME ID | **USER ACTION** | submission form |
 | Every claim checked against working evidence | **ONGOING** | see "Claims and their evidence" |
