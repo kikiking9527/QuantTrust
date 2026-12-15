@@ -124,6 +124,21 @@ In **Scoped permissions**, click **Revoke** on the `report:create` row. Then in
 
 ## Setup for recording
 
+One command starts a clean environment (resets the demo database, starts the
+backend with the live ME configuration and the Vite dev server, and stops any
+leftover Vite for this project):
+
+```sh
+scripts/demo_setup.sh                 # live ME chain
+QT_DEMO_CHAIN=mock scripts/demo_setup.sh   # fully local, no chain needed
+```
+
+It reads the testnet key from `backend/.env.testwallet` (never echoes it),
+refuses to start if the RPC is not EVM chain ID `400`, warns when the test wallet
+has no balance, prints the URL to open, and stops both servers on Ctrl-C.
+
+Manual equivalent, if you prefer separate terminals:
+
 1. Backend with a clean database and the live ME configuration:
 
    ```sh
@@ -141,8 +156,6 @@ In **Scoped permissions**, click **Revoke** on the `report:create` row. Then in
    ```
 2. Frontend: `cd frontend && VITE_PROXY_TARGET=http://127.0.0.1:8010 npm run dev`
 3. Fresh page, no other tabs, browser zoom ~100%, dark theme.
-4. The test wallet needs test MEC for the anchor step: check
-   `cast balance <address> --rpc-url https://beta-hub-8545.explorer-testnet.me`.
 
 ## What not to claim
 

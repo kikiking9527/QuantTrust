@@ -93,6 +93,18 @@ signer; see `backend/.env.example`.
 - `docs/CHAIN_INTEGRATION.md` — chain workflow design (status model, readback).
 - `docs/ME_TEAM_QUESTIONS.md` — what was asked of the ME team and what was answered.
 
+## Demo environment
+`scripts/demo_setup.sh` resets the demo database, starts the backend and the Vite
+dev server, and waits (Ctrl-C stops both):
+
+```sh
+scripts/demo_setup.sh                     # live ME testnet chain
+QT_DEMO_CHAIN=mock scripts/demo_setup.sh   # fully local, no chain needed
+```
+
+It reads the testnet signer from `backend/.env.testwallet`, refuses an RPC whose
+EVM chain ID is not `400`, and prints the URL to open.
+
 ## Security
 Never commit private keys, seed phrases, access tokens, or `.env` files. Use a dedicated test wallet. Full prompts and reports remain off-chain.
 
