@@ -51,17 +51,32 @@ PY
 
 evm_call() {
   # evm_call <method> <params-json>
-  python3 - "$RPC_URL" "$1" "$2" <<'PY'
-import json, sys, urllib.request
+  # Runs under the backend's Python: the system Python 3.9 uses LibreSSL, which
+  # cannot complete the TLS handshake with the ME RPC endpoint. The public
+  # endpoint occasionally drops a TLS connection, so retry briefly.
+  ( cd "$ROOT/backend" && uv run python - "$RPC_URL" "$1" "$2" <<'PY'
+import json, sys, time, urllib.request
 rpc, method, params = sys.argv[1], sys.argv[2], json.loads(sys.argv[3])
 body = json.dumps({"jsonrpc": "2.0", "id": 1, "method": method, "params": params}).encode()
-req = urllib.request.Request(rpc, data=body, headers={"content-type": "application/json"})
-with urllib.request.urlopen(req, timeout=20) as resp:
-    payload = json.load(resp)
-if "error" in payload:
-    raise SystemExit(f"RPC error: {payload['error']}")
-print(payload["result"])
+last: Exception | None = None
+for attempt in range(3):
+    try:
+        req = urllib.request.Request(rpc, data=body, headers={"content-type": "application/json"})
+        with urllib.request.urlopen(req, timeout=20) as resp:
+            payload = json.load(resp)
+        if "error" in payload:
+            raise SystemExit(f"RPC error: {payload['error']}")
+        print(payload["result"])
+        break
+    except SystemExit:
+        raise
+    except Exception as exc:  # transient TLS/connection errors
+        last = exc
+        time.sleep(2)
+else:
+    raise SystemExit(f"RPC unreachable after 3 attempts: {type(last).__name__}: {last}")
 PY
+  )
 }
 
 cleanup() {
