@@ -1,15 +1,17 @@
 # ME Network Integration Notes
 
-Status: **PARTIALLY UNBLOCKED — connection parameters confirmed; one funding
-step and three technical facts still open.** See "Integration gate" below.
+Status: **LIVE TESTNET ANCHORING VERIFIED on ME Network (2026-12-15).** One audit
+digest was anchored by a real signed transaction and verified by independent
+contract readback. See "First real ME Network evidence" below. Testnet may
+reset, so treat deployed addresses as ephemeral.
 
 Date checked: **2026-12-15**
 
 This document records project participation status and findings from Meta Earth
 official documentation, official GitHub repositories, official developer blog
 pages, an **official Meta Earth team reply relayed by another HARBOR team on
-2026-12-15**, and read-only JSON-RPC probes. No contract was deployed and no
-transaction was broadcast as part of this research.
+2026-12-15**, read-only JSON-RPC probes, and our own testnet transactions. Only
+values that were actually observed are recorded as confirmed.
 
 Status labels:
 - **CONFIRMED** — explicitly stated in an official source, with the scope and
@@ -53,6 +55,44 @@ The sources distinguish at least two interfaces:
 
 These endpoints must not be interchanged. In particular, `mechain_400-1` and
 `me-chain` are Hub chain-ID strings. They are not numeric EVM `chainId` values.
+
+## First real ME Network evidence (2026-12-15)
+
+Executed by this project on the ME testnet EVM endpoint
+`https://beta-hub-8545.explorer-testnet.me` (chain ID `400`) with the dedicated
+test wallet. Every value below was read back from the chain, not assumed.
+
+| Item | Value |
+|---|---|
+| Audit-anchor contract | `0xeA9A5a50Ded88a110c0b12d6E6c8B161994c6E78` |
+| Deployment tx | `0x09435aa045c571629b992860db1a4696c3358f8c707aa7eb1da031940639dc7f` |
+| Deployment block / gas | `5860977` / `387,625` |
+| Contract `owner` / `writer` | `0xfb552F4F79802bef41BD4caba9A76Fb36a12EaA9` (both) |
+| Anchored audit id | `5d35e011-314e-44c2-b785-876c1893414f` |
+| Report digest (SHA-256) | `d60ecea8d92d44b21d3e10fade8a73a69e9cf7ae152683f45b044a0078cea49c` |
+| Anchor tx | `0xf5ec0e30bb5f564ba58a3fd259795920d5516822585b23a23a5a188bff6c32d7` |
+| Anchor block / gas | `5860990` / `116,239` |
+| `auditKey` = keccak(`QuantTrust/audit/v1:` + uuid) | `0x91ffa2d06794636cb76d9267bec365a48a13c67ef5a5d69d41771f045d98812e` |
+| `agentKey` = keccak(`QuantTrust/agent/v1:` + uuid) | `0x27f2d8d016d1d7a234cce5f215a0bbb4967b463480a235467d2982cdbea3560a` |
+
+Independent checks performed outside the application:
+
+- `eth_getTransactionReceipt`: both transactions returned `status 1`,
+  a block number, gas used, and the expected `to`/contract address.
+- `getAudit(auditKey)` returned exactly the database digest
+  `d60ece…a49c` and the `agentKey` that `cast keccak` independently derives from
+  the agent UUID.
+- The anchored `timestamp` (`1797338063`) is the writer-asserted event time; the
+  containing block's timestamp is `1797338067` (4 s later), which is the
+  expected relationship and not proof that the asserted time is truthful.
+- Contract runtime code is present and matches the locally measured size
+  (1,318 bytes).
+
+What this proves: the `solc 0.8.24` / `paris` bytecode is accepted by the testnet
+EVM, a standard secp256k1 EOA can sign and broadcast there, receipts behave like
+standard EVM receipts, and the anchored commitment is readable by anyone who
+knows the deterministic key. What it does not prove: that the report is correct,
+that the timestamp is honest, or anything on mainnet.
 
 ## Official Meta Earth team reply (relayed 2026-12-15)
 
@@ -237,8 +277,8 @@ Read from the official documentation source repository (not the rendered site):
 | Testnet Hub token symbol and minimum unit | `MEC` (display, 8 decimals) and `umec` (base unit); **1 MEC = 10^8 umec** | Hub REST `GET /cosmos/bank/v1beta1/denoms_metadata` on `https://beta-hub-1317.explorer-testnet.me`, read 2026-12-15 | 2026-12-15 | CONFIRMED | On-chain denom metadata: `umec` exponent 0, `MEC` exponent 8. This **resolves** the earlier `10^6` (node guide) vs `10^8` (account model) conflict in favour of `10^8`; the node guide figure is wrong for this chain. |
 | Mainnet Hub token symbol / minimum unit | `MEC` is listed; mainnet guide uses `umec` in examples | [For Developers](https://docs.mec.me/docs/development-guides/for-developers); [Mainnet Node Setup Guide](https://docs.mec.me/docs/development-guides/developer-guide/node-deployment/mainnet-node-setup-guide) | 2026-12-15 | CONFIRMED | This confirms Hub documentation/examples. It does not establish the EVM native gas token. |
 | EVM native gas token and smallest unit | Gas is `umec`; **1 umec = 10^10 wei**, so **1 MEC = 10^18 wei** | Live chain comparison: Hub bank balance vs `eth_getBalance` for the same account (see "Address model and funding" above) | 2026-12-15 | CONFIRMED | Measured, not inferred: bank `8387668 umec` ↔ EVM `83876680000000000` wei at the same 20 bytes. 18 EVM decimals, the standard Ethermint layout. Gas at `7 wei` makes a demo deployment cost ≈ 10^-12 MEC, so gas is not a funding constraint. |
-| Solidity compiler version | No supported Solidity version found | [Smart Contract Development Guide](https://docs.mec.me/docs/development-guides/developer-guide/smart-contract-development); [Meta Earth JS SDK](https://docs.mec.me/docs/development-guides/developer-guide/js-sdk) | 2026-12-15 | TBD | Official sources describe EVM deployment of compiled bytecode but do not specify supported `solc` versions or a required compiler range. |
-| EVM hardfork / opcode compatibility | SDK page mentions a "Paris-compatible" artifact in its demo only | [Meta Earth JS SDK](https://docs.mec.me/docs/development-guides/developer-guide/js-sdk) | 2026-12-15 | UNCONFIRMED | This is an example artifact, not a normative statement that the target network supports Paris or excludes later forks such as Shanghai. Need the active EVM revision and the tested compiler `evmVersion`. |
+| Solidity compiler version | No supported Solidity version found in docs, but `solc 0.8.24` was **accepted in a real deployment** | [Smart Contract Development Guide](https://docs.mec.me/docs/development-guides/developer-guide/smart-contract-development); this project's deployment tx `0x09435a…dc7f` | 2026-12-15 | CONFIRMED (empirical) | No official range is published. Our contract compiled with `solc 0.8.24`, `evm_version = "paris"` deployed successfully (receipt status 1, code present), so that target is accepted by the current testnet EVM. |
+| EVM hardfork / opcode compatibility | `paris`-targeted bytecode (no `PUSH0`) deployed and executed successfully | This project's deployment and anchor transactions | 2026-12-15 | CONFIRMED (empirical) | Proves Paris compatibility for the opcodes we use. It does not prove whether Shanghai/Cancun opcodes are supported; we do not rely on them. |
 | General EVM compatibility | Official blog states ME Network mainnet is EVM-compatible; official SDK documents EVM deployment, calls, and inspection | [EVM compatibility announcement](https://www.mec.me/en-US/developer-blog/me-network-goes-evm-compatible-embracing-the-ethereum-ecosys); [Meta Earth JS SDK](https://docs.mec.me/docs/development-guides/developer-guide/js-sdk) | 2026-12-15 | CONFIRMED | This confirms the published compatibility claim and SDK feature documentation, not the current EVM endpoint, chain ID, compiler target, or successful operation of this project on Testnet. |
 | EVM gas estimation behavior in SDK | SDK says EVM deployment and writes estimate gas and add a 20% margin; optional gas limit and EIP-1559 fee fields are accepted | [Meta Earth JS SDK](https://docs.mec.me/docs/development-guides/developer-guide/js-sdk) | 2026-12-15 | CONFIRMED | This describes SDK behavior. It does not confirm that the target network currently accepts EIP-1559 fields or establish fee-market parameters. |
 | EVM fee mechanism / price policy | No EVM-specific authoritative fee policy found | [Network Details](https://docs.mec.me/docs/getting-started-for-developers/network-details); [Meta Earth JS SDK](https://docs.mec.me/docs/development-guides/developer-guide/js-sdk) | 2026-12-15 | TBD | Network Details includes GasFee discussion for ME DA and Hub/DA economics; it must not be treated as EVM gas policy. The mainnet node guide's `0.025umec` is a Hub node `minimum-gas-prices` example, not confirmed EVM pricing. |
@@ -247,7 +287,7 @@ Read from the official documentation source repository (not the rendered site):
 | Explorer transaction/contract URL format | Candidate shape `/en-US/transactions/{hash}` and `/en-US/accountDetails/{address}`, read from the testnet explorer's own JS bundle (`ROUTER_PREFIX="/:routerLang"`, `path:`${ROUTER_PREFIX}/transactions`` + child `:hash`) | `https://www.explorer-testnet.me/static/js/index.DZjM2caF.js`, read 2026-12-15 | 2026-12-15 | UNCONFIRMED | **Not published or used anywhere in this project.** The site refuses automated browsers (`alert("Developer tool detected, page will be closed")`), so the path could not be confirmed to render an EVM transaction, and the explorer looks Cosmos-flavoured (blocks/validators/nfts/da) where the Cosmos tx hash differs from the EVM tx hash. Needs one human check in a normal browser after our first real transaction exists. Never construct or publish a guessed explorer URL. |
 | EVM contract deployment method | SDK exposes `deployEvmContract` using ABI, bytecode, sender, and constructor arguments; SDK says EVM operations use Ethers.js | [Meta Earth JS SDK](https://docs.mec.me/docs/development-guides/developer-guide/js-sdk) | 2026-12-15 | CONFIRMED | This confirms the documented SDK workflow. It does not confirm a ME-specific Foundry deployment recipe, supported compiler settings, or that Foundry is the official deployment mechanism. |
 | Foundry/Hardhat/Solidity guidance | Official For Developers page lists Hardhat, Truffle, Foundry, and Remix as recommended tools | [For Developers](https://docs.mec.me/docs/development-guides/for-developers) | 2026-12-15 | CONFIRMED | Tool names are listed, but no ME-specific pinned version, compiler version, EVM target, or tested deployment configuration is supplied. |
-| EVM receipt query method | SDK EVM operations return transaction hashes and accept a `confirmations` option; no EVM receipt method/path is explicitly documented in the page | [Meta Earth JS SDK](https://docs.mec.me/docs/development-guides/developer-guide/js-sdk) | 2026-12-15 | UNCONFIRMED | SDK's `getTransaction(hash, 'hub')` documents the Cosmos endpoint `/cosmos/tx/v1beta1/txs/${hash}` and is not evidence of an EVM receipt API. Need the supported EVM receipt/status query and confirmation semantics. |
+| EVM receipt query method | `eth_getTransactionReceipt` works with standard semantics (`status`, `blockNumber`, `gasUsed`, `logs`) | This project's deployment and anchor receipts, 2026-12-15 | 2026-12-15 | CONFIRMED (empirical) | Observed directly with Foundry `cast receipt`. Confirmation depth / reorg policy on the testnet is still a policy choice, not an established network rule; the MVP treats a mined receipt plus matching readback as `confirmed` and records the block number. |
 | Hub transaction query path | `/cosmos/tx/v1beta1/txs/${hash}` | [Meta Earth JS SDK](https://docs.mec.me/docs/development-guides/developer-guide/js-sdk) | 2026-12-15 | CONFIRMED | This is the SDK's Hub transaction query path; do not treat it as an EVM JSON-RPC receipt API. |
 | EVM sender account model | SDK says EVM write sender "must be an ETH-derived `me1` account already created or imported through `sdk.wallet`" | [Meta Earth JS SDK](https://docs.mec.me/docs/development-guides/developer-guide/js-sdk) (official me-docs source) | 2026-12-15 | CONFIRMED | The `me1` Bech32 address is the Ethermint encoding of the same secp256k1 account as its `0x` address (SDK exposes `convert0xToMeAddress`/`convertMeTo0xAddress`). Signing is Ethermint `ethsecp256k1` (secp256k1 + Keccak). This is a standard account, NOT necessarily ME-ID-certified; ME-ID binding (`bindSubAccount`) is a separate optional step. |
 | EVM gas funding path | Hub `umec` balance **is** the EVM balance at the `0x` form of the same account; funded via the Hub faucet | Live chain comparison (bank vs `eth_getBalance`) 2026-12-15; faucet page https://www.mec.me/en-US/faucet | 2026-12-15 | CONFIRMED | Verified with real chain state for an account this project does not control (a validator). So funding the `me1`/`0x` address through the faucet funds EVM gas too. |
@@ -304,23 +344,22 @@ Read from the official documentation source repository (not the rendered site):
 | Whether a RollApp is required | Not required if a core feature runs on ME Hub |
 | Address mapping `0x` ↔ `me1` | Verified against live chain state for a third-party account |
 
-Still open before a real write (in priority order):
+Still open (in priority order):
 
-1. **Test MEC in the dedicated wallet** — the only step that needs a human: claim
-   at https://www.mec.me/en-US/faucet for the test wallet address. Everything
-   else can proceed without it, but no broadcast is possible until it lands.
-2. **Solidity compiler version and `evmVersion`** — no official supported range
-   is documented. Our contract is compiled with `solc 0.8.24`,
-   `evm_version = "paris"`, and the compiled runtime contains no `PUSH0`
-   opcodes, so it does not depend on a Shanghai-era EVM. The first deployment
-   attempt is the real test; if it fails on an opcode, that is a finding to
-   record, not something to work around silently.
-3. **Receipt lookup and confirmation/finality semantics** — `eth_getTransactionReceipt`
-   is implied by Ethermint but not officially documented. Confirm with our own
-   first transaction (status, block number, how many confirmations the team
-   considers final) before enabling the `confirmed` state in the app.
-4. **Explorer transaction URL template** — one human check of a real hash in a
+1. **Explorer transaction URL template** — one human check of a real hash
+   (`0xf5ec0e30bb5f564ba58a3fd259795920d5516822585b23a23a5a188bff6c32d7`) in a
    normal browser. Until then, the product renders no explorer links.
+2. **Confirmation depth / reorg policy** — receipts work, but the testnet has no
+   published finality rule. The MVP treats a mined receipt plus matching
+   readback as `confirmed` and stores the block number; a deeper policy needs a
+   network statement, not a guess.
+3. **Testnet reset handling** — the testnet may reset, which would invalidate
+   the deployed contract address. Re-deploy and re-anchor after a reset.
+
+Resolved by actually doing it (2026-12-15): test MEC funded (2 MEC via the Hub
+faucet), contract deployed, audit digest anchored and read back, and
+`eth_getTransactionReceipt` / `paris` bytecode acceptance confirmed. See
+"First real ME Network evidence" above.
 
 Mainnet parameters remain fully out of scope.
 
@@ -338,16 +377,15 @@ as of **2026-12-15**:
 | Application validates the connected chain ID before signing or broadcasting | **PASS** | `MEChainAdapter` refuses to build when `QT_EVM_CHAIN_ID` is missing and compares it with `eth_chainId` |
 | EVM gas token, fee mechanism, and a funding path confirmed | **PASS** | `umec` gas, `1 MEC = 10^18 wei` measured; Hub faucet funds the same account |
 | Dedicated test-only signer, no main-wallet key | **PASS** | Throwaway key in git-ignored `backend/.env.testwallet`; key never printed or committed |
-| Solidity compiler + EVM hardfork compatibility confirmed | **PARTIAL** | `solc 0.8.24` / `evm_version = "paris"`, 0 `PUSH0` opcodes, 22 Foundry tests pass locally. No official supported range is published, so acceptance is proven only by the first real deployment. |
-| Receipt lookup and on-chain readback method defined | **PARTIAL** | Readback via `getAudit`/`auditExists` is implemented in the contract and adapter; receipt/finality semantics for `eth_getTransactionReceipt` on this chain are unconfirmed until our first transaction |
-| Canonical explorer host and URL patterns confirmed before generating explorer links | **OPEN (mitigated)** | Patterns unconfirmed → the product renders **no** links at all, rather than a guessed one |
-| Pending/confirmed/failed lifecycle and idempotent retry tested against the real testnet | **OPEN (locally proven)** | `backend/tests/test_chain_anvil.py` exercises the full lifecycle against a local anvil EVM (chain ID 400) with the real contract: confirmed receipt, readback, duplicate no-op, conflict rejection, wrong-chain refusal, non-writer rejection. That is local evidence only, not ME Network evidence. |
-| Test MEC present in the dedicated wallet | **OPEN — human step** | Faucet requires an email verification code; cannot be automated |
-| Every live transaction manually authorized and independently verifiable | **POLICY IN PLACE** | No broadcast is attempted without an explicit go-ahead; nothing is recorded until it exists on chain |
+| Solidity compiler + EVM hardfork compatibility confirmed | **PASS (empirical)** | `solc 0.8.24` / `evm_version = "paris"` deployed successfully on the ME testnet (tx `0x09435a…dc7f`, receipt status 1, code present); the anchor call executed too |
+| Receipt lookup and on-chain readback method defined | **PASS** | `eth_getTransactionReceipt` returned standard fields for both ME transactions; `getAudit`/`auditExists` readback matched the payload exactly |
+| Canonical explorer host and URL patterns confirmed before generating explorer links | **OPEN (mitigated)** | Patterns unconfirmed → the product renders **no** links at all, rather than a guessed one. A real tx hash now exists for the manual check. |
+| Pending/confirmed/failed lifecycle and idempotent retry tested against the real testnet | **PASS** | Real anchor `0xf5ec0e…32d7` → `confirmed` after readback; replaying the idempotency key returned the same audit id and tx with no new write. Local anvil tests additionally cover duplicate no-op, conflict rejection, wrong-chain refusal, non-writer rejection. |
+| Test MEC present in the dedicated wallet | **PASS** | 2 MEC claimed from the Hub faucet (observed as `200,000,000 umec` = `2e18 wei` on both Hub and EVM views) |
+| Every live transaction manually authorized and independently verifiable | **PASS** | Deploy and anchor were authorized by the team; both were verified by independent `cast` readback (see "First real ME Network evidence") |
 
-**Current gate result:** connection and funding facts are resolved; the only
-true external blocker is test MEC. Two technical facts (compiler/hardfork
-acceptance, receipt/finality semantics) can only be closed by the first real
-transaction, which must be small, explicitly authorized, and read back on
-chain before any result is recorded. Explorer links stay off until a human
-confirms the URL pattern.
+**Current gate result:** PASSED for audit anchoring on the ME testnet. One
+non-code item remains: the explorer transaction URL template, which is kept out
+of the product until a human confirms it in a normal browser. The testnet may
+reset, so the contract address is ephemeral: re-deploy and re-anchor if it
+does.

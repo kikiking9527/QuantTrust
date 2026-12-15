@@ -1,17 +1,15 @@
 # QuantTrust Chain Integration Design
 
-Status: **Design proposal — connection parameters confirmed, live writes still
-blocked by test-token funding and three unverified technical facts; see
-`docs/ME_NETWORK_NOTES.md`.**
+Status: **Executed on the ME testnet.** The audit-anchor contract is deployed
+(`0xeA9A5a50Ded88a110c0b12d6E6c8B161994c6E78`) and one audit digest has been
+anchored and read back; evidence is in `docs/ME_NETWORK_NOTES.md`. The explorer
+URL template and confirmation depth remain open (see the integration gate).
 
 Date: **2026-12-15**
 
 This document proposes a small, recoverable EVM audit-anchor workflow on top of
-the current `ChainAdapter` abstraction. The testnet EVM RPC
-(`https://beta-hub-8545.explorer-testnet.me`) and EVM chain ID (`400`) are
-confirmed and the read-only adapter is exercised against them, but it does not
-claim that a contract has been deployed or that a live transaction has been
-tested.
+the `ChainAdapter` abstraction. The design below is implemented for audit
+anchors only; identity and permission state stay off-chain.
 
 ## 1. Goals and boundaries
 

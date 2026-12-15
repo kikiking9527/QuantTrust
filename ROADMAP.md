@@ -33,11 +33,11 @@ Deadline-driven solo build. Prioritize one end-to-end workflow over feature brea
 - [x] Add Foundry tests. (22 passed; `contracts/test/QuantTrustAuditAnchor.t.sol`)
 - [x] Confirm ME Network testnet connection parameters. (`https://beta-hub-8545.explorer-testnet.me`, EVM chain ID `400`, `1 MEC = 10^18 wei`; official team reply + live probe, recorded in `docs/ME_NETWORK_NOTES.md`)
 - [x] Implement the live audit-anchor write path with receipt + readback verification. (audit anchors only; gated by `QT_ALLOW_LIVE_CHAIN_WRITE`; verified end to end on a local anvil EVM, not yet on ME Network)
-- [ ] Claim test MEC into the dedicated test wallet. (manual faucet step; blocks deployment)
-- [ ] Deploy to the appropriate network. (remaining blockers: test MEC, first-deployment `evmVersion` acceptance, receipt/finality semantics)
-- [ ] Record actual contract address and deployment transaction.
-- [ ] Anchor an audit digest.
-- [ ] Verify transaction receipt and read back the record/event.
+- [x] Claim test MEC into the dedicated test wallet. (2 MEC from the Hub faucet, 2026-12-15)
+- [x] Deploy to the appropriate network. (`0xeA9A5a50Ded88a110c0b12d6E6c8B161994c6E78` on the ME testnet; testnet may reset)
+- [x] Record actual contract address and deployment transaction. (tx `0x09435aa045c571629b992860db1a4696c3358f8c707aa7eb1da031940639dc7f`, block 5860977; in `docs/ME_NETWORK_NOTES.md`)
+- [x] Anchor an audit digest. (audit `5d35e011-…`, tx `0xf5ec0e30bb5f564ba58a3fd259795920d5516822585b23a23a5a188bff6c32d7`)
+- [x] Verify transaction receipt and read back the record/event. (receipt status 1; `getAudit` returned the stored digest and agent key)
 - [ ] Add explorer links based only on verified explorer URL. (URL template still unconfirmed, so the dashboard renders none)
 
 ## Phase 4 — Dashboard and demo polish

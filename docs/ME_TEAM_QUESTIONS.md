@@ -35,29 +35,27 @@ metadata, official page read) and is recorded with that check in
 |---|---|---|---|
 | 1 | Public testnet EVM RPC and stability | **ANSWERED** | `https://beta-hub-8545.explorer-testnet.me`, live-probed over HTTPS. Rate limits not stated — treat as a shared public endpoint and keep polling low. |
 | 2 | `400` vs `2404` chain ID | **ANSWERED** | `400` (`0x190`); `mechain_400-1` is the Cosmos chain ID. Live `eth_chainId` = `0x190`. |
-| 3 | Accepted `evmVersion` / `PUSH0` support | **STILL OPEN** | Not answered. Mitigated: we target `solc 0.8.24` + `paris` with no `PUSH0` opcodes, so the bytecode does not depend on a Shanghai-era EVM. The first deployment is the real test. |
+| 3 | Accepted `evmVersion` / `PUSH0` support | **ANSWERED (empirically)** | `solc 0.8.24` + `evmVersion = "paris"` bytecode deployed and executed successfully on the ME testnet on 2026-12-15. Whether Shanghai/Cancun opcodes are supported is still unknown and unused. |
 | 4 | Test token access | **ANSWERED** | Self-serve Hub faucet, 2 MEC per address per day, ME ID login + email code. Manual step; cannot be automated. |
 | 5 | `1 MEC = 10^6` vs `10^8 umec` | **ANSWERED (independently)** | On-chain denom metadata: `umec` exponent 0, `MEC` exponent 8 → `10^8`. Measured: `1 MEC = 10^18 wei`. |
 | 6 | Testnet explorer base URL + tx URL template | **PARTIALLY ANSWERED** | Base host `https://www.explorer-testnet.me/` responds; exact tx/address path is **unconfirmed** (see section 3). The product therefore renders no explorer links. |
-| 7 | Deployment restrictions (contract size, precompiles, CREATE) | **NOT ASKED / UNKNOWN** | No restrictions found in docs; contract runtime is 1,318 B, far below the 24 KB EIP-170 limit. First deployment attempt will reveal any restriction. |
-| 8 | Receipt behaviour and finality | **STILL OPEN** | Not answered. Will be established from our own first transaction (`eth_getTransactionReceipt`: status, block number) before the app advertises any `confirmed` state. |
+| 7 | Deployment restrictions (contract size, precompiles, CREATE) | **ANSWERED (empirically)** | `forge create` (standard CREATE) deployed a 1,318 B runtime with no restriction observed. Other precompiles remain untested and unused. |
+| 8 | Receipt behaviour and finality | **PARTIALLY ANSWERED (empirically)** | `eth_getTransactionReceipt` returned standard `status`/`blockNumber`/`gasUsed`/`logs` for our ME transactions. Confirmation depth is still a policy choice with no published network rule; the app stores the block number and treats a mined receipt + matching readback as `confirmed`. |
 | 9 | Is ME ID binding required to deploy / for judging | **PARTIALLY ANSWERED** | The reply only describes the SDK read methods (`getMeIdByAddress`, `getMeIdBySubAccount`). It does **not** state that ME ID binding is required to deploy or to be judged. Treat binding as optional and do not claim otherwise. |
 | 10 | Anything else for HARBOR submissions | **ANSWERED (scope)** | A RollApp is not required if at least one core feature runs on ME Hub. Our audit anchoring runs as an EVM contract on ME Hub, so no RollApp is planned. |
 
 ## 3. Remaining actions (ordered)
 
-1. **Claim test MEC — human step, blocks everything else.** Go to
-   https://www.mec.me/en-US/faucet, log in with ME ID, verify the email code,
-   and claim for the test wallet address in section 5. One claim per address per
-   day, 2 MEC per claim.
-2. **Confirm the explorer transaction URL by hand.** After our first real
-   transaction exists, open the testnet explorer in a normal browser (not
-   automation — it shows `Developer tool detected, page will be closed`) and
-   check whether the EVM transaction renders. Only then may the dashboard show a
-   link.
-3. **Record the first deployment and the first anchor** with real hash, block
-   number, and readback, then close the compiler/hardfork and receipt/finality
-   gate items in `docs/ME_NETWORK_NOTES.md`.
+1. ~~Claim test MEC~~ **DONE 2026-12-15** (2 MEC observed on chain).
+2. ~~Record the first deployment and the first anchor~~ **DONE 2026-12-15**:
+   contract `0xeA9A5a50Ded88a110c0b12d6E6c8B161994c6E78`, deploy tx
+   `0x09435a…dc7f`, anchor tx `0xf5ec0e…32d7`, all read back from the chain and
+   recorded in `docs/ME_NETWORK_NOTES.md`.
+3. **Confirm the explorer transaction URL by hand.** Open the testnet explorer
+   in a normal browser (not automation — it shows `Developer tool detected, page
+   will be closed`) and check whether tx
+   `0xf5ec0e30bb5f564ba58a3fd259795920d5516822585b23a23a5a188bff6c32d7` renders.
+   Only then may the dashboard show a link.
 
 ## 4. Optional short follow-up message
 
