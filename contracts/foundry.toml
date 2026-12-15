@@ -1,0 +1,13 @@
+[profile.default]
+src = "src"
+out = "out"
+libs = ["lib"]
+test = "test"
+
+# Conservative compiler target. The ME SDK demo ships "Paris-compatible"
+# bytecode; the network's exact EVM revision is still unconfirmed
+# (docs/ME_NETWORK_NOTES.md), so target Paris (pre-Shanghai, no PUSH0).
+solc_version = "0.8.24"
+evm_version = "paris"
+optimizer = true
+optimizer_runs = 200
