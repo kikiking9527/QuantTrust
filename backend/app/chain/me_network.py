@@ -17,6 +17,8 @@ from typing import Any
 from .base import AnchorReceipt, ChainAdapter
 from .errors import (
     ChainConfigError,
+    ChainReadNotImplemented,
+    ChainRpcError,
     ChainWriteNotImplemented,
     ContractNotFoundError,
     WrongChainError,
@@ -52,17 +54,26 @@ class MEChainAdapter(ChainAdapter):
             Web3.HTTPProvider(
                 settings.evm_rpc_url,
                 request_kwargs={"timeout": settings.evm_request_timeout_seconds},
+                # Disable web3's default 5x retry so the total wait is bounded by
+                # evm_request_timeout_seconds, not ~5x it.
+                exception_retry_configuration=None,
             )
         )
         return cls(w3, settings.evm_chain_id, settings.evm_contract_address)
 
     def get_chain_id(self) -> int:
         """Read-only: the numeric EVM chain ID reported by the endpoint."""
-        return int(self._w3.eth.chain_id)
+        try:
+            return int(self._w3.eth.chain_id)
+        except Exception as exc:  # noqa: BLE001 - convert to a typed error
+            raise ChainRpcError("eth_chainId") from exc
 
-    def get_code(self, address: str) -> str:
+    def get_code(self, address: str) -> Any:
         """Read-only: runtime bytecode at ``address`` (``0x`` if none)."""
-        return self._w3.eth.get_code(address)
+        try:
+            return self._w3.eth.get_code(address)
+        except Exception as exc:  # noqa: BLE001 - convert to a typed error
+            raise ChainRpcError("eth_getCode") from exc
 
     def validate(self) -> None:
         """Fail closed unless the connected chain and contract match config.
@@ -103,4 +114,4 @@ class MEChainAdapter(ChainAdapter):
         raise ChainWriteNotImplemented("anchor_audit")
 
     def read_audit(self, audit_id: str) -> dict | None:
-        raise ChainWriteNotImplemented("read_audit")
+        raise ChainReadNotImplemented("read_audit")

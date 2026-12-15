@@ -1,7 +1,8 @@
 """Typed chain-adapter errors.
 
 Callers see stable error codes instead of library-specific exceptions. No error
-message may contain private keys, mnemonic phrases, or other secret material.
+message may contain private keys, mnemonic phrases, RPC URLs, or other secret or
+sensitive material.
 """
 
 
@@ -36,6 +37,19 @@ class ContractNotFoundError(ChainError):
         self.address = address
 
 
+class ChainRpcError(ChainError):
+    """A read-only RPC call failed (connection, RPC, or invalid argument).
+
+    The message intentionally omits the RPC URL, which may contain credentials.
+    """
+
+    code = "chain_rpc_error"
+
+    def __init__(self, operation: str) -> None:
+        super().__init__(f"Chain RPC call '{operation}' failed.")
+        self.operation = operation
+
+
 class ChainWriteNotImplemented(ChainError):
     """The live write path is not implemented yet (read-only skeleton)."""
 
@@ -48,10 +62,22 @@ class ChainWriteNotImplemented(ChainError):
         self.method = method
 
 
+class ChainReadNotImplemented(ChainError):
+    """The live read path (contract state) is not implemented yet."""
+
+    code = "chain_read_not_implemented"
+
+    def __init__(self, method: str) -> None:
+        super().__init__(f"{method} is not implemented: no contract is deployed yet.")
+        self.method = method
+
+
 __all__ = [
     "ChainError",
     "ChainConfigError",
     "WrongChainError",
     "ContractNotFoundError",
+    "ChainRpcError",
     "ChainWriteNotImplemented",
+    "ChainReadNotImplemented",
 ]

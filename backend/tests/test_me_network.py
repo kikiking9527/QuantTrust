@@ -4,6 +4,8 @@ import pytest
 
 from app.chain.errors import (
     ChainConfigError,
+    ChainReadNotImplemented,
+    ChainRpcError,
     ChainWriteNotImplemented,
     ContractNotFoundError,
     WrongChainError,
@@ -13,20 +15,29 @@ from app.config import Settings
 
 
 class _StubEth:
-    def __init__(self, chain_id: int, code: str = "0x") -> None:
-        self.chain_id = chain_id
+    def __init__(self, chain_id: int, code: str = "0x", fail: bool = False) -> None:
+        self._chain_id = chain_id
         self._code = code
+        self._fail = fail
+
+    @property
+    def chain_id(self) -> int:
+        return self._chain_id
 
     def get_code(self, address: str) -> str:
+        if self._fail:
+            raise ConnectionError("connection failed")
         return self._code
 
 
 class _StubW3:
-    def __init__(self, chain_id: int, code: str = "0x") -> None:
-        self.eth = _StubEth(chain_id, code)
+    def __init__(self, chain_id: int, code: str = "0x", fail: bool = False) -> None:
+        self.eth = _StubEth(chain_id, code, fail)
 
 
-def _adapter(chain_id: int = 400, code: str = "0x", contract: str | None = None) -> MEChainAdapter:
+def _adapter(
+    chain_id: int = 400, code: str = "0x", contract: str | None = None
+) -> MEChainAdapter:
     return MEChainAdapter(_StubW3(chain_id, code), 400, contract)
 
 
@@ -56,14 +67,29 @@ def test_validate_skips_contract_check_when_no_address() -> None:
     _adapter(chain_id=400, code="0x", contract=None).validate()
 
 
+def test_rpc_failure_is_wrapped_as_typed_error() -> None:
+    adapter = MEChainAdapter(_StubW3(400, fail=True), 400, "0xabc")
+    with pytest.raises(ChainRpcError):
+        adapter.get_code("0xabc")
+    with pytest.raises(ChainRpcError):
+        adapter.validate()
+
+
 def test_write_path_raises_not_implemented() -> None:
     adapter = _adapter()
     with pytest.raises(ChainWriteNotImplemented):
         adapter.anchor_audit("audit-1", "agent-1", "deadbeef", 123)
     with pytest.raises(ChainWriteNotImplemented):
-        adapter.read_audit("audit-1")
-    with pytest.raises(ChainWriteNotImplemented):
         adapter.anchor_agent("agent-1", "hash")
+    with pytest.raises(ChainWriteNotImplemented):
+        adapter.grant_permission("p", "a", "h1", "h2", 0)
+    with pytest.raises(ChainWriteNotImplemented):
+        adapter.revoke_permission("p")
+
+
+def test_read_audit_raises_read_not_implemented() -> None:
+    with pytest.raises(ChainReadNotImplemented):
+        _adapter().read_audit("audit-1")
 
 
 def test_from_settings_requires_rpc_url_and_chain_id() -> None:

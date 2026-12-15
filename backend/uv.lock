@@ -1697,7 +1697,7 @@ requires-dist = [
     { name = "pydantic-settings", specifier = ">=2.3" },
     { name = "sqlalchemy", specifier = ">=2.0" },
     { name = "uvicorn", specifier = ">=0.30" },
-    { name = "web3", specifier = ">=6.0" },
+    { name = "web3", specifier = ">=8.0,<9" },
 ]
 
 [package.metadata.requires-dev]

@@ -23,7 +23,7 @@ const loading = ref(true)
 
 function chainBadge(mode: string | undefined): { label: string; cls: string } {
   if (mode === 'mock') return { label: 'MOCK', cls: 'badge mock' }
-  // No live adapter exists yet: anything else is reported as disabled, never LIVE.
+  if (mode === 'live') return { label: 'LIVE (read-only)', cls: 'badge live' }
   return { label: 'DISABLED', cls: 'badge disabled' }
 }
 
@@ -235,6 +235,11 @@ h2 {
 .badge.mock {
   color: var(--warn);
   border: 1px solid var(--warn);
+}
+
+.badge.live {
+  color: var(--accent);
+  border: 1px solid var(--accent);
 }
 
 .badge.disabled {

@@ -86,7 +86,7 @@ class AuditService:
         session.commit()
 
         # Anchoring is only meaningful in mock mode. When the chain adapter is
-        # disabled (e.g. ``me_network`` unverified), leave the event off-chain
+        # not mock (live read-only or disabled), leave the event off-chain
         # rather than labelling a non-attempt as a failure.
         if self._chain_mode() != "mock":
             session.commit()

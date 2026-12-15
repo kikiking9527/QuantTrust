@@ -44,13 +44,23 @@ class Settings(BaseSettings):
     @field_validator("chain_adapter")
     @classmethod
     def _validate_chain_adapter(cls, value: str) -> str:
-        # "me_network" is a recognized but unimplemented value; it must never be
-        # presented as a live chain. Anything else is a configuration error.
+        # "me_network" is a recognized value that maps to the read-only EVM
+        # adapter skeleton (no write path yet). It requires QT_EVM_RPC_URL and
+        # QT_EVM_CHAIN_ID; missing configuration fails closed as "disabled".
         allowed = {"mock", "me_network"}
         if value not in allowed:
             raise ValueError(
                 f"Unknown chain adapter '{value}'. Allowed: {', '.join(sorted(allowed))}."
             )
+        return value
+
+    @field_validator("evm_chain_id", mode="before")
+    @classmethod
+    def _empty_evm_chain_id_to_none(cls, value: object) -> object:
+        # Treat an empty env var (e.g. QT_EVM_CHAIN_ID="") as unset so tests
+        # and deployments can override a local .env with an empty value.
+        if value == "" or value is None:
+            return None
         return value
 
 

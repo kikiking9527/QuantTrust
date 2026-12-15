@@ -4,7 +4,7 @@ Authorization is server-authoritative: :meth:`PermissionService.evaluate`
 returns an explicit ``allowed`` flag plus a ``reason``, and every protected
 operation re-checks owner, agent status and scope. Chain anchoring is out of
 scope in this phase; all ``chain_*`` fields remain ``None`` and responses are
-labelled by the configured chain mode (``mock`` or ``disabled``).
+labelled by the configured chain mode (``mock``, ``live`` or ``disabled``).
 """
 
 from datetime import datetime
