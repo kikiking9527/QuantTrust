@@ -3,6 +3,7 @@
   --panel: #111821;
   --panel-2: #0e141c;
   --border: #1f2b3a;
+  --border-strong: #2b3a4d;
   --text: #e6edf5;
   --muted: #8b9bb0;
   --accent: #4dd0a7;
@@ -32,4 +33,307 @@ code,
 .mono {
   font-family: var(--mono);
   font-size: 0.85em;
+}
+
+/* ---------------------------------------------------------------- layout */
+
+.shell {
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 24px 20px 56px;
+}
+
+.stack {
+  display: grid;
+  gap: 12px;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.spread {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.danger {
+  color: var(--danger);
+}
+
+.ok-text {
+  color: var(--accent);
+}
+
+.small {
+  font-size: 0.78rem;
+}
+
+/* ----------------------------------------------------------------- cards */
+
+.card {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 16px 18px;
+  min-width: 0;
+}
+
+.card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.card-title {
+  margin: 0;
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+  font-family: var(--mono);
+}
+
+.subpanel {
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 12px;
+}
+
+/* ---------------------------------------------------------------- pills */
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--mono);
+  font-size: 0.68rem;
+  letter-spacing: 0.04em;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid currentColor;
+  white-space: nowrap;
+}
+
+.pill.ok {
+  color: var(--accent);
+}
+
+.pill.warn {
+  color: var(--warn);
+}
+
+.pill.accent {
+  color: var(--accent);
+  border-style: dashed;
+}
+
+.pill.muted {
+  color: var(--muted);
+}
+
+.pill.danger {
+  color: var(--danger);
+}
+
+/* --------------------------------------------------------------- inputs */
+
+.field {
+  display: grid;
+  gap: 4px;
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+
+.field > span {
+  font-family: var(--mono);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  font-size: 0.68rem;
+}
+
+input,
+select,
+textarea {
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: #0a1017;
+  color: var(--text);
+  font-size: 0.85rem;
+  font-family: inherit;
+}
+
+input:focus,
+select:focus,
+textarea:focus {
+  outline: none;
+  border-color: var(--accent-dim);
+  box-shadow: 0 0 0 2px rgba(77, 208, 167, 0.12);
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: #55657a;
+}
+
+/* -------------------------------------------------------------- buttons */
+
+button {
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 0.82rem;
+  padding: 8px 14px;
+  border-radius: 8px;
+  border: 1px solid var(--border-strong);
+  background: var(--panel-2);
+  color: var(--text);
+  transition: border-color 0.15s ease, background 0.15s ease, opacity 0.15s ease;
+}
+
+button:hover:not(:disabled) {
+  border-color: var(--accent-dim);
+  background: #11202a;
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+button.primary {
+  background: var(--accent-dim);
+  border-color: var(--accent-dim);
+  color: #eafff6;
+  font-weight: 600;
+}
+
+button.primary:hover:not(:disabled) {
+  background: #25705a;
+  border-color: #25705a;
+}
+
+button.ghost {
+  background: transparent;
+}
+
+button.tiny {
+  padding: 3px 8px;
+  font-size: 0.72rem;
+  border-radius: 6px;
+}
+
+button.danger {
+  color: var(--danger);
+  border-color: #4a2530;
+}
+
+button.danger:hover:not(:disabled) {
+  border-color: var(--danger);
+  background: #22141a;
+}
+
+/* --------------------------------------------------------------- tables */
+
+table.data {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.82rem;
+}
+
+table.data th {
+  text-align: left;
+  font-family: var(--mono);
+  font-size: 0.68rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+  font-weight: 500;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--border);
+}
+
+table.data td {
+  padding: 8px;
+  border-bottom: 1px solid #16202c;
+  vertical-align: top;
+}
+
+table.data tr:last-child td {
+  border-bottom: none;
+}
+
+/* ----------------------------------------------------------------- code */
+
+pre.code {
+  margin: 0;
+  padding: 12px;
+  background: #080d13;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow-x: auto;
+  font-family: var(--mono);
+  font-size: 0.76rem;
+  line-height: 1.5;
+  color: #c8e6dd;
+  max-height: 340px;
+}
+
+.hash {
+  font-family: var(--mono);
+  font-size: 0.76rem;
+  color: var(--accent);
+  word-break: break-all;
+}
+
+/* ---------------------------------------------------------------- notes */
+
+.note {
+  font-size: 0.76rem;
+  color: var(--muted);
+  border-left: 2px solid var(--border-strong);
+  padding-left: 10px;
+  line-height: 1.55;
+}
+
+.banner {
+  border-radius: 10px;
+  padding: 10px 12px;
+  font-size: 0.8rem;
+  border: 1px solid;
+}
+
+.banner.error {
+  color: #ffd7de;
+  border-color: #4a2530;
+  background: #1e1217;
+}
+
+.banner.ok {
+  color: #d9fff2;
+  border-color: var(--accent-dim);
+  background: #0f1f1a;
+}
+
+.empty {
+  padding: 18px 12px;
+  text-align: center;
+  font-size: 0.82rem;
+  color: var(--muted);
+  border: 1px dashed var(--border);
+  border-radius: 10px;
 }

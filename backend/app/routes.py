@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from sqlalchemy.orm import Session
 
 from .chain import chain_mode
@@ -248,6 +248,22 @@ def get_audit(
     except DomainError as err:
         raise _to_http(err) from err
     return _audit_read(event, report)
+
+
+@api_router.get("/agents/{agent_id}/audit", response_model=list[AuditRead])
+def list_agent_audits(
+    agent_id: str,
+    limit: int = Query(50, ge=1, le=200),
+    session: Session = Depends(get_session),
+    owner_id: str = Depends(demo_owner),
+) -> list[AuditRead]:
+    try:
+        events = _audit.list_for_agent(session, agent_id, owner_id, limit)
+    except DomainError as err:
+        raise _to_http(err) from err
+    # Report bodies are intentionally omitted here; fetch one audit by id to
+    # read the full report.
+    return [_audit_read(event, None) for event in events]
 
 
 @api_router.post("/audit/{audit_id}/verify", response_model=VerifyResponse)

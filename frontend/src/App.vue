@@ -1,49 +1,177 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
+import {
+  api,
+  ApiError,
+  type AgentRead,
+  type ApiStatus,
+  type AuditRead,
+  type Health,
+  type PermissionRead,
+} from './api'
+import AgentPanel from './components/AgentPanel.vue'
+import AuditPanel from './components/AuditPanel.vue'
+import PermissionPanel from './components/PermissionPanel.vue'
+import StatusBar from './components/StatusBar.vue'
+import StatusPill from './components/StatusPill.vue'
+import TaskPanel from './components/TaskPanel.vue'
+import { chainStatusBadge } from './ui'
 
-interface Health {
-  status: string
-  chain_adapter: string
-  chain_mode: string
-}
+const REQUIRED_ACTIONS = ['market:read', 'report:create']
 
-interface ApiStatus {
-  service: string
-  api_version: string
-  chain_mode: string
-}
-
-const apiBase = (import.meta.env.VITE_API_BASE ?? '').replace(/\/+$/, '')
+/**
+ * Legend entries. `emitted` says whether this build can actually produce the
+ * status, so the UI never implies a live chain write that does not exist.
+ */
+const LEGEND = [
+  { status: 'mock', emitted: 'produced by the mock adapter' },
+  { status: 'offchain', emitted: 'default: database only' },
+  { status: 'pending', emitted: 'not produced by this build' },
+  { status: 'confirmed', emitted: 'not produced by this build' },
+  { status: 'failed', emitted: 'anchor attempt failed' },
+]
 
 const health = ref<Health | null>(null)
-const api = ref<ApiStatus | null>(null)
-const error = ref<string | null>(null)
-const apiError = ref<string | null>(null)
-const loading = ref(true)
+const apiStatus = ref<ApiStatus | null>(null)
+const booting = ref(true)
+const bootError = ref<string | null>(null)
 
-function chainBadge(mode: string | undefined): { label: string; cls: string } {
-  if (mode === 'mock') return { label: 'MOCK', cls: 'badge mock' }
-  if (mode === 'live') return { label: 'LIVE (read-only)', cls: 'badge live' }
-  return { label: 'DISABLED', cls: 'badge disabled' }
+const agents = ref<AgentRead[]>([])
+const agentsLoading = ref(true)
+const agentsError = ref<string | null>(null)
+
+const selectedId = ref<string | null>(null)
+const permissions = ref<PermissionRead[]>([])
+const permissionsLoading = ref(false)
+const permissionsError = ref<string | null>(null)
+
+const audits = ref<AuditRead[]>([])
+const auditsLoading = ref(false)
+const auditsError = ref<string | null>(null)
+const digestVerified = ref(false)
+
+function toMessage(cause: unknown): string {
+  if (cause instanceof ApiError) return cause.message
+  return cause instanceof Error ? cause.message : String(cause)
+}
+
+const selectedAgent = computed(
+  () => agents.value.find((agent) => agent.id === selectedId.value) ?? null,
+)
+
+const activeActions = computed(() =>
+  permissions.value
+    .filter(
+      (permission) =>
+        !permission.revoked_at &&
+        (!permission.expires_at || Date.parse(permission.expires_at) > Date.now()),
+    )
+    .map((permission) => permission.action),
+)
+
+const hasSuccessAudit = computed(() => audits.value.some((audit) => audit.outcome === 'success'))
+const hasDeniedAudit = computed(() => audits.value.some((audit) => audit.outcome === 'denied'))
+
+interface Step {
+  label: string
+  done: boolean
+  hint?: string
+}
+
+const steps = computed<Step[]>(() => {
+  const agentReady = agents.value.length > 0
+  const scoped = REQUIRED_ACTIONS.every((action) => activeActions.value.includes(action))
+  return [
+    { label: 'Register agent', done: agentReady },
+    { label: 'Grant scoped permission', done: scoped },
+    { label: 'Execute protected task', done: hasSuccessAudit.value },
+    { label: 'Verify digest', done: digestVerified.value, hint: 'Inspect an audit → Verify' },
+    { label: 'Revoke and confirm denial', done: hasDeniedAudit.value },
+  ]
+})
+
+async function loadAgents() {
+  agentsLoading.value = true
+  agentsError.value = null
+  try {
+    agents.value = await api.listAgents()
+    if (selectedId.value && !agents.value.some((agent) => agent.id === selectedId.value)) {
+      selectedId.value = null
+    }
+    if (!selectedId.value && agents.value.length > 0) {
+      planSelect(agents.value[0]!.id)
+    }
+  } catch (cause) {
+    agentsError.value = toMessage(cause)
+  } finally {
+    agentsLoading.value = false
+  }
+}
+
+async function loadPermissions(agentId: string) {
+  permissionsLoading.value = true
+  permissionsError.value = null
+  try {
+    permissions.value = await api.listPermissions(agentId)
+  } catch (cause) {
+    permissions.value = []
+    permissionsError.value = toMessage(cause)
+  } finally {
+    permissionsLoading.value = false
+  }
+}
+
+async function loadAudits(agentId: string) {
+  auditsLoading.value = true
+  auditsError.value = null
+  try {
+    audits.value = await api.listAudits(agentId)
+  } catch (cause) {
+    audits.value = []
+    auditsError.value = toMessage(cause)
+  } finally {
+    auditsLoading.value = false
+  }
+}
+
+function planSelect(agentId: string) {
+  selectedId.value = agentId
+  void loadPermissions(agentId)
+  void loadAudits(agentId)
+}
+
+function selectAgent(agentId: string) {
+  if (agentId === selectedId.value) return
+  planSelect(agentId)
+}
+
+async function refreshSelected() {
+  if (!selectedId.value) return
+  await Promise.all([loadPermissions(selectedId.value), loadAudits(selectedId.value)])
+}
+
+async function onAgentCreated(agentId: string) {
+  await loadAgents()
+  planSelect(agentId)
+}
+
+async function onAgentChanged() {
+  await loadAgents()
+  await refreshSelected()
 }
 
 onMounted(async () => {
   try {
-    const [healthRes, apiRes] = await Promise.all([
-      fetch(`${apiBase}/health`),
-      fetch(`${apiBase}/api/status`),
-    ])
-    if (!healthRes.ok) throw new Error(`health HTTP ${healthRes.status}`)
-    health.value = (await healthRes.json()) as Health
-    if (apiRes.ok) {
-      api.value = (await apiRes.json()) as ApiStatus
-    } else {
-      apiError.value = `HTTP ${apiRes.status}`
-    }
+    const [healthResult, statusResult] = await Promise.allSettled([api.health(), api.status()])
+    if (healthResult.status === 'fulfilled') health.value = healthResult.value
+    if (statusResult.status === 'fulfilled') apiStatus.value = statusResult.value
+    if (healthResult.status === 'rejected') throw healthResult.reason
+    await loadAgents()
   } catch (cause) {
-    error.value = cause instanceof Error ? cause.message : String(cause)
+    bootError.value = toMessage(cause)
+    agentsLoading.value = false
   } finally {
-    loading.value = false
+    booting.value = false
   }
 })
 </script>
@@ -55,99 +183,125 @@ onMounted(async () => {
         <span class="mark">QT</span>
         <div>
           <h1>QuantTrust</h1>
-          <p class="muted">Verifiable identity, scoped permissions and tamper-evident audit trails for AI agents</p>
+          <p class="muted small">
+            Verifiable agent identity, owner-granted scope and tamper-evident audit trails
+          </p>
         </div>
       </div>
-      <span class="env-tag">MVP · local</span>
+      <div class="row">
+        <StatusBar
+          :health="health"
+          :status="apiStatus"
+          :error="bootError"
+          :loading="booting"
+        />
+        <span class="env-tag">MVP · local</span>
+      </div>
     </header>
 
-    <main class="grid">
-      <section class="card">
-        <h2>Backend status</h2>
-        <p v-if="loading" class="muted">Checking <code>{{ apiBase || '/' }}health</code>…</p>
-        <p v-else-if="error" class="danger">Unreachable: {{ error }}</p>
-        <ul v-else-if="health" class="kv">
-          <li><span>status</span><code>{{ health.status }}</code></li>
-          <li><span>chain adapter</span><code>{{ health.chain_adapter }}</code></li>
-          <li>
-            <span>chain mode</span>
-            <span :class="chainBadge(health.chain_mode).cls">{{ chainBadge(health.chain_mode).label }}</span>
+    <div v-if="bootError" class="banner error boot">
+      Backend unreachable — {{ bootError }}. Start it with
+      <code>cd backend &amp;&amp; uv run uvicorn app.main:app --reload</code>.
+    </div>
+
+    <ol class="steps">
+      <li v-for="step in steps" :key="step.label" :class="{ done: step.done }">
+        <span class="dot" />
+        <span class="step-label">{{ step.label }}</span>
+        <span v-if="step.hint" class="muted small hint">{{ step.hint }}</span>
+      </li>
+    </ol>
+
+    <main class="layout">
+      <AgentPanel
+        class="agents"
+        :agents="agents"
+        :selected-id="selectedId"
+        :loading="agentsLoading"
+        :error="agentsError"
+        @select="selectAgent"
+        @created="onAgentCreated"
+        @refresh="loadAgents"
+        @changed="onAgentChanged"
+      />
+
+      <div class="right-col">
+        <PermissionPanel
+          :agent="selectedAgent"
+          :permissions="permissions"
+          :loading="permissionsLoading"
+          :error="permissionsError"
+          @changed="onAgentChanged"
+        />
+        <TaskPanel
+          :agent="selectedAgent"
+          :permissions="permissions"
+          @executed="refreshSelected"
+        />
+      </div>
+
+      <AuditPanel
+        class="audits"
+        :agent="selectedAgent"
+        :audits="audits"
+        :loading="auditsLoading"
+        :error="auditsError"
+        @refresh="refreshSelected"
+        @verified="(ok) => { digestVerified = ok }"
+      />
+
+      <section class="card legend">
+        <div class="card-header">
+          <h2 class="card-title">What the labels mean</h2>
+        </div>
+        <ul class="legend-list">
+          <li v-for="entry in LEGEND" :key="entry.status">
+            <StatusPill
+              :label="chainStatusBadge(entry.status).label"
+              :tone="chainStatusBadge(entry.status).tone"
+            />
+            <span class="muted small">{{ chainStatusBadge(entry.status).title }}</span>
+            <span class="legend-flag small">{{ entry.emitted }}</span>
           </li>
         </ul>
-      </section>
-
-      <section class="card">
-        <h2>API</h2>
-        <p v-if="loading" class="muted">Checking <code>/api/status</code>…</p>
-        <p v-else-if="error" class="danger">Unreachable: {{ error }}</p>
-        <p v-else-if="apiError" class="danger">Unreachable: {{ apiError }}</p>
-        <ul v-else-if="api" class="kv">
-          <li><span>service</span><code>{{ api.service }}</code></li>
-          <li><span>version</span><code>{{ api.api_version }}</code></li>
-          <li>
-            <span>chain mode</span>
-            <span :class="chainBadge(api.chain_mode).cls">{{ chainBadge(api.chain_mode).label }}</span>
-          </li>
-        </ul>
-      </section>
-
-      <section class="card">
-        <h2>Trust problem</h2>
-        <ul class="questions">
-          <li>Which agent performed this action?</li>
-          <li>Who controls that agent?</li>
-          <li>What was it allowed to do?</li>
-          <li>Was permission still active at execution time?</li>
-          <li>Has the recorded output changed since it was committed?</li>
-        </ul>
-      </section>
-
-      <section class="card wide">
-        <h2>MVP workflow</h2>
-        <ol class="flow">
-          <li>Register an agent</li>
-          <li>Grant scoped permission</li>
-          <li>Execute a protected demo task</li>
-          <li>Hash the output and create an audit record</li>
-          <li>Verify the digest against the audit commitment</li>
-          <li>Revoke permission and confirm execution is denied</li>
-        </ol>
+        <p class="note">
+          Identity and permission state stay off-chain in this MVP; only an audit digest is meant
+          to be committed on ME Network. The current build records <code>MOCK</code> anchors only —
+          no transaction has been broadcast, and no explorer link is shown because the testnet
+          explorer URL template is unverified. A hash proves integrity against a known digest; it
+          does not prove authorship, correctness or originality.
+        </p>
       </section>
     </main>
 
-    <footer class="foot">
-      <span class="muted">Team woodgatea · MetaEarth HARBOR 2026 · AI &amp; Trust Infrastructure</span>
+    <footer class="foot muted small">
+      Team woodgatea · MetaEarth HARBOR 2026 · AI &amp; Trust Infrastructure
     </footer>
   </div>
 </template>
 
 <style scoped>
-.shell {
-  max-width: 1080px;
-  margin: 0 auto;
-  padding: 28px 24px 48px;
-}
-
 .topbar {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  padding-bottom: 20px;
+  padding-bottom: 16px;
   border-bottom: 1px solid var(--border);
+  flex-wrap: wrap;
 }
 
 .brand {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 12px;
 }
 
 .mark {
   display: grid;
   place-items: center;
-  width: 42px;
-  height: 42px;
+  width: 40px;
+  height: 40px;
   border-radius: 10px;
   background: var(--accent-dim);
   color: var(--accent);
@@ -157,145 +311,119 @@ onMounted(async () => {
 
 h1 {
   margin: 0;
-  font-size: 1.25rem;
+  font-size: 1.15rem;
   letter-spacing: 0.02em;
 }
 
-.topbar p {
+.brand p {
   margin: 2px 0 0;
-  font-size: 0.8rem;
 }
 
 .env-tag {
   font-family: var(--mono);
-  font-size: 0.72rem;
+  font-size: 0.7rem;
   padding: 4px 8px;
   border: 1px solid var(--border);
   border-radius: 999px;
   color: var(--muted);
 }
 
-.grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-  gap: 16px;
-  margin-top: 24px;
+.boot {
+  margin-top: 14px;
 }
 
-.card {
-  background: var(--panel);
+.steps {
+  list-style: none;
+  margin: 16px 0 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.steps li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
   border: 1px solid var(--border);
-  border-radius: 12px;
-  padding: 18px 20px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  color: var(--muted);
+  background: var(--panel-2);
 }
 
-.card.wide {
+.steps li.done {
+  color: var(--text);
+  border-color: var(--accent-dim);
+}
+
+.dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--border-strong);
+}
+
+.steps li.done .dot {
+  background: var(--accent);
+}
+
+.hint {
+  font-family: var(--mono);
+  font-size: 0.66rem;
+}
+
+.layout {
+  display: grid;
+  gap: 16px;
+  margin-top: 16px;
+  grid-template-columns: minmax(0, 360px) minmax(0, 1fr);
+  align-items: start;
+}
+
+.right-col {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+
+.audits,
+.legend {
   grid-column: 1 / -1;
 }
 
-h2 {
+.legend-list {
+  list-style: none;
   margin: 0 0 12px;
-  font-size: 0.85rem;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: var(--muted);
-  font-family: var(--mono);
-}
-
-.kv {
-  list-style: none;
-  margin: 0;
   padding: 0;
   display: grid;
   gap: 8px;
 }
 
-.kv li {
+.legend-list li {
   display: flex;
-  justify-content: space-between;
   align-items: center;
-  gap: 12px;
-  padding: 8px 10px;
-  background: var(--panel-2);
-  border-radius: 8px;
-  font-size: 0.85rem;
-}
-
-.kv code {
-  color: var(--accent);
-}
-
-.badge {
-  font-family: var(--mono);
-  font-size: 0.7rem;
-  padding: 2px 8px;
-  border-radius: 999px;
-}
-
-.badge.mock {
-  color: var(--warn);
-  border: 1px solid var(--warn);
-}
-
-.badge.live {
-  color: var(--accent);
-  border: 1px solid var(--accent);
-}
-
-.badge.disabled {
-  color: var(--muted);
-  border: 1px solid var(--muted);
-}
-
-.questions {
-  margin: 0;
-  padding-left: 18px;
-  display: grid;
-  gap: 6px;
-  font-size: 0.88rem;
-  color: var(--text);
-}
-
-.flow {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  counter-reset: step;
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-  gap: 8px;
-}
-
-.flow li {
-  counter-increment: step;
-  display: flex;
   gap: 10px;
-  align-items: center;
-  padding: 10px 12px;
-  background: var(--panel-2);
-  border-radius: 8px;
-  font-size: 0.85rem;
+  flex-wrap: wrap;
 }
 
-.flow li::before {
-  content: counter(step, decimal-leading-zero);
+.legend-flag {
   font-family: var(--mono);
-  color: var(--accent);
-  font-size: 0.72rem;
-}
-
-.muted {
   color: var(--muted);
-}
-
-.danger {
-  color: var(--danger);
+  border-left: 1px solid var(--border-strong);
+  padding-left: 8px;
 }
 
 .foot {
-  margin-top: 32px;
-  padding-top: 16px;
+  margin-top: 28px;
+  padding-top: 14px;
   border-top: 1px solid var(--border);
-  font-size: 0.75rem;
+}
+
+@media (max-width: 900px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 </style>

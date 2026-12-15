@@ -38,13 +38,13 @@ Deadline-driven solo build. Prioritize one end-to-end workflow over feature brea
 - [ ] Add explorer links based only on verified explorer URL.
 
 ## Phase 4 — Dashboard and demo polish
-- [ ] Dark Web3 developer-console dashboard.
-- [ ] Agent identity details and status.
-- [ ] Permission table with grant/revoke actions.
-- [ ] Task execution panel.
-- [ ] Audit timeline with digest and chain status.
-- [ ] Verification result page.
-- [ ] Responsive layout and clear empty/error/loading states.
+- [x] Dark Web3 developer-console dashboard.
+- [x] Agent identity details and status.
+- [x] Permission table with grant/revoke actions.
+- [x] Task execution panel.
+- [x] Audit timeline with digest and chain status.
+- [x] Verification result page. (verification panel inside the audit timeline; explicitly labelled local/mock)
+- [x] Responsive layout and clear empty/error/loading states.
 
 ## Phase 5 — Submission
 - [ ] English README with problem, solution, architecture, setup, and ME integration.

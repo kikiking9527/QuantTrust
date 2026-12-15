@@ -157,6 +157,26 @@ class AuditService:
                 report = json.loads(report_row.canonical_json)
         return event, report
 
+    def list_for_agent(
+        self, session: Session, agent_id: str, owner_id: str, limit: int = 50
+    ) -> list[AuditEvent]:
+        """Newest-first audit events for one owned agent.
+
+        Returns metadata only: report bodies stay behind ``get_audit`` so a
+        timeline never has to ship full reports to the browser.
+        """
+        agent = session.get(Agent, agent_id)
+        # Same 404 for "missing" and "not yours" so ownership is not leaked.
+        if agent is None or agent.owner_id != owner_id:
+            raise NotFoundError("agent_not_found", "Agent not found.")
+        stmt = (
+            select(AuditEvent)
+            .where(AuditEvent.agent_id == agent.id)
+            .order_by(AuditEvent.created_at.desc(), AuditEvent.id.desc())
+            .limit(limit)
+        )
+        return list(session.scalars(stmt))
+
     def verify(self, session: Session, audit_id: str, owner_id: str) -> dict:
         event, _ = self.get_audit(session, audit_id, owner_id)
         stored_digest = event.report_sha256
