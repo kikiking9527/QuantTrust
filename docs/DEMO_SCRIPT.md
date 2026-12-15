@@ -6,24 +6,27 @@ improvisation.
 
 ## Reference recording
 
-`docs/media/quanttrust_demo_reference.mp4` (3:20, silent, burned-in English
-subtitles) with a sidecar `docs/media/quanttrust_demo_reference.srt`.
+`docs/media/quanttrust_demo_reference.mp4` (2:57, narrated, English) with a
+sidecar `docs/media/quanttrust_demo_reference.srt`.
 
-It is a scripted screen recording of the real dashboard against the ME testnet,
-made by driving the UI through this script. It is **not** the final video: it has
-no narration, the pacing is machine-driven, and the screen layout is whatever
-was open at the time. Use it as a storyboard and subtitle source, then record
-the final take with your own voice.
+It walks the real dashboard against the ME testnet: frames captured from the
+app page itself at each step, stitched into video, with narration synthesized
+locally (macOS `say`, voice Samantha) and captions generated from the narration
+timing. Because no desktop capture is involved, it is not affected by
+multi-monitor or Spaces layout.
 
-How it was produced (no screen-recording permission is required on the machine
-that runs the demo):
+It is **not** the final video: the voice is synthetic, not a human presenter.
+Use it as a storyboard, subtitle source and pacing reference, then record the
+final take with your own voice if you want one.
+
+How it was produced:
 
 ```sh
 scripts/demo_setup.sh                     # fresh environment, live chain
-screencapture -v -V240 -x /tmp/take.mov    # full-screen capture
-ffmpeg -ss <start> -to <end> -i /tmp/take.mov -vf "fps=10,scale=1920:-2" \
-       -c:v libx264 -crf 23 -an cut.mp4
-# subtitle layers rendered with Pillow, composited with ffmpeg overlay
+# 9 app-page frames captured through the in-app browser at each demo step
+say -v Samantha -r 160 -o seg.wav "<narration>"   # per segment
+ffmpeg ... -loop 1 -i frame.jpg -i seg.wav ...     # one clip per segment
+ffmpeg -f concat -i list.txt -c copy final.mp4     # concatenate
 ```
 
 Before recording, read "Setup for recording" and "What not to claim" below.

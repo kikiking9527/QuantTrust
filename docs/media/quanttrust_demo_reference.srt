@@ -1,35 +1,35 @@
 1
-00:00:00,000 --> 00:00:05,300
-QuantTrust: verifiable identity, scoped permissions, and tamper-evident audit trails for AI agents.
+00:00:00,000 --> 00:00:12,154
+QuantTrust gives an AI agent a verifiable identity, explicit scoped permissions, and a tamper-evident audit trail. Its audit commitments are anchored on ME Network, the Meta Earth EVM chain.
 
 2
-00:00:05,300 --> 00:00:27,500
-Register the agent. The owner is bound by the server, never by the request.
+00:00:21,654 --> 00:00:30,956
+First, register the agent. The owner is bound by the server, never taken from the request, so an agent can never claim someone else as its owner.
 
 3
-00:00:27,500 --> 00:00:49,600
-Grant a narrow scope: market:read on QQQ.
+00:00:40,456 --> 00:00:50,158
+Next, grant a narrow permission: the action market read, on the resource QQQ. Nothing is implied: each permission names one action and one resource.
 
 4
-00:00:49,600 --> 00:01:11,600
-And report:create. Every required scope is checked independently.
+00:00:59,658 --> 00:01:08,397
+Grant the second scope the task needs, report create. The backend will check every required scope independently before the agent is allowed to act.
 
 5
-00:01:11,600 --> 00:01:49,200
-Execute the protected task. The report is hashed and the digest is anchored on ME Network.
+00:01:17,897 --> 00:01:30,292
+Now execute the protected task. The demo research agent runs, the report is canonicalized and hashed with SHA-256, and the digest is anchored on ME Network with a real signed transaction.
 
 6
-00:01:49,200 --> 00:01:59,200
-CONFIRMED means a real testnet transaction was mined and read back from the contract.
+00:01:39,792 --> 00:01:48,394
+The audit trail shows the record as CONFIRMED, not mock. The transaction hash and the event reference come from the actual receipt on the ME testnet.
 
 7
-00:01:59,200 --> 00:02:27,600
-Verify: the digest is recomputed and compared with the on-chain record.
+00:01:57,894 --> 00:02:10,194
+Verify the record. The stored digest is recomputed from the stored report, and compared with the digest read back from the contract. Both match, and the panel states exactly what that proves and what it does not.
 
 8
-00:02:27,600 --> 00:02:54,700
-Revoke report:create.
+00:02:19,694 --> 00:02:23,899
+Finally, revoke the report create permission from the owner's side.
 
 9
-00:02:54,700 --> 00:03:20,000
-The same request is denied by the backend, with a structured reason. Deny by default.
+00:02:33,399 --> 00:02:49,975
+Re-run the same request: the backend now denies it, with a structured reason naming the missing scope. Hiding a button would not be authorization; the server enforces it. That is QuantTrust: deny by default, anchored on ME Network, and independently verifiable.
