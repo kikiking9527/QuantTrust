@@ -1,14 +1,17 @@
 # QuantTrust Chain Integration Design
 
-Status: **Design proposal — live ME Network writes remain blocked by
+Status: **Design proposal — connection parameters confirmed, live writes still
+blocked by test-token funding and three unverified technical facts; see
 `docs/ME_NETWORK_NOTES.md`.**
 
 Date: **2026-12-15**
 
 This document proposes a small, recoverable EVM audit-anchor workflow on top of
-the current `ChainAdapter` abstraction. It does not claim that ME Network
-parameters are confirmed, that a contract has been deployed, or that a live
-transaction has been tested.
+the current `ChainAdapter` abstraction. The testnet EVM RPC
+(`https://beta-hub-8545.explorer-testnet.me`) and EVM chain ID (`400`) are
+confirmed and the read-only adapter is exercised against them, but it does not
+claim that a contract has been deployed or that a live transaction has been
+tested.
 
 ## 1. Goals and boundaries
 

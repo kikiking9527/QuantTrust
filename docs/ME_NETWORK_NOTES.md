@@ -1,12 +1,14 @@
 # ME Network Integration Notes
 
-Status: **BLOCKED — live Testnet integration is not yet safe to enable.**
+Status: **PARTIALLY UNBLOCKED — connection parameters confirmed; one funding
+step and three technical facts still open.** See "Integration gate" below.
 
 Date checked: **2026-12-15**
 
 This document records project participation status and findings from Meta Earth
-official documentation, official GitHub repositories, and official developer
-blog pages. No RPC endpoint was probed, no contract was deployed, and no
+official documentation, official GitHub repositories, official developer blog
+pages, an **official Meta Earth team reply relayed by another HARBOR team on
+2026-12-15**, and read-only JSON-RPC probes. No contract was deployed and no
 transaction was broadcast as part of this research.
 
 Status labels:
@@ -33,10 +35,14 @@ the official event system in this research.
 
 ## Findings summary
 
-Meta Earth official sources now describe EVM contract operations and announce
-that mainnet is EVM-compatible. This does **not** by itself establish the
-current production-ready EVM endpoint, numeric EVM chain IDs, fee currency,
-supported hardfork, or a usable explorer URL pattern.
+Meta Earth official sources describe EVM contract operations and announce that
+mainnet is EVM-compatible; an official team reply (relayed 2026-12-15) and live
+read-only probes now pin down the **testnet** connection parameters: HTTPS EVM
+JSON-RPC, EVM chain ID `400`, Ethermint/EIP-1559 fees, `1 MEC = 10^18 wei`, and
+a self-serve faucet. What is still **not** established is the supported Solidity
+hardfork, `eth_getTransactionReceipt`/finality semantics on this chain, and a
+verified explorer transaction URL template. Mainnet parameters remain unknown
+and out of scope.
 
 The sources distinguish at least two interfaces:
 
@@ -48,30 +54,134 @@ The sources distinguish at least two interfaces:
 These endpoints must not be interchanged. In particular, `mechain_400-1` and
 `me-chain` are Hub chain-ID strings. They are not numeric EVM `chainId` values.
 
+## Official Meta Earth team reply (relayed 2026-12-15)
+
+Another HARBOR team asked Meta Earth support and shared the answer. Verbatim:
+
+> 1. Hub testnet EVM RPC: https://beta-hub-8545.explorer-testnet.me. The EVM
+>    chain ID is 400 (0x190). mechain_400-1 is the Cosmos chain ID.
+> 2. Self-hosting: You don't need to run a med node. The public RPC above is
+>    available for testing.
+> 3. RollApp: A RollApp isn't required if at least one core feature runs on ME
+>    Hub. See the ME Pass Open Platform
+>    (https://mepassportal-open.mec.me/en-US) for more details.
+> 4. Test MEC: Please use another Hub testnet wallet address to claim more test
+>    MEC from the Hub faucet (https://www.mec.me/en-US/faucet).
+> 5. ME ID verification: The SDK provides `getMeIdByAddress` for the primary
+>    wallet address and `getMeIdBySubAccount` for a linked subaccount.
+
+How this is treated here: a relayed support reply is **not** an official
+document page, so each claim is only recorded as CONFIRMED after this project
+independently observed it. Claims 1, 3, 4 and 5 were re-checked on 2026-12-15
+and are recorded in the table below with the check performed.
+
 ## Read-only probe observations
 
-A read-only JSON-RPC probe (`scripts/check_me_testnet.py`) was run against the
-SDK-documented testnet EVM default endpoint. No transaction was signed or
-broadcast; only read-only calls were made. These are observations, not official
-confirmation.
+A read-only JSON-RPC probe (`scripts/check_me_testnet.py`) was run against both
+the SDK-documented testnet EVM endpoint and the endpoint named in the team
+reply. No transaction was signed or broadcast; only read-only calls were made.
+
+Probe on 2026-12-15 against `https://beta-hub-8545.explorer-testnet.me`
+(the endpoint named in the official team reply):
 
 | Probe | Result | Status |
 |---|---|---|
-| Endpoint | `http://118.175.0.249:8545` | responsive (read-only) |
-| `eth_chainId` | `400` (0x190) | OBSERVED |
+| Endpoint reachability | HTTP 200 over **HTTPS** | OBSERVED |
+| `eth_chainId` | `0x190` = `400` | OBSERVED |
 | `net_version` | `400` | OBSERVED |
-| `eth_blockNumber` | `5846625` (0x593661) | OBSERVED |
-| `eth_gasPrice` | `7` wei (0x7) | OBSERVED |
+| `eth_blockNumber` | `0x59646a` = `5,858,410` | OBSERVED |
+| `eth_gasPrice` | `0x7` = `7` wei | OBSERVED |
+| `web3_clientVersion` | `Version dev ()` / `Compiled at` (Go 1.24.11) — Ethermint-style, version string not populated | OBSERVED |
+| `eth_getCode` on `0x…00` | `0x` (no contract at that address) | OBSERVED |
+
+Earlier probe against the SDK-documented `http://118.175.0.249:8545`:
+`eth_chainId` `400`, `net_version` `400`, `eth_blockNumber` `5,846,625`,
+`eth_gasPrice` `7` wei.
 
 Interpretation:
 
-- The SDK-documented testnet EVM endpoint is **live** and reports numeric chain
-  ID `400`, consistent with the SDK's documented default.
-- The GitHub release v2.0.16 PR titles mention `evm chainid set to 2404`. This
-  **conflicts** with the live observation of `400`. The `2404` change may target
-  a different environment (e.g. a rollup layer or an unpublished upgrade) or may
-  not be deployed to this public endpoint. This remains **UNRESOLVED**.
+- Both endpoints are the same testnet and agree on chain ID `400`. The
+  **HTTPS** host is strictly better: it avoids mixed-content blocking when the
+  dashboard is served over HTTPS. Use it as the configured testnet EVM RPC.
+- The GitHub release v2.0.16 PR titles mention `evm chainid set to 2404`. The
+  team reply states the EVM chain ID is `400`, and the live endpoint reports
+  `400`. `2404` is therefore treated as **not** the HARBOR testnet EVM chain ID;
+  the configured value is `400`, and the app validates it before use.
 - Gas price `7 wei` is effectively free, consistent with a testnet.
+
+### Address model and funding, verified against live chain state
+
+Both representations of an Ethermint account were checked against the chain
+without using any private key, by decoding a validator's public Bech32 address:
+
+| Check | Result |
+|---|---|
+| Validator operator (from Hub REST) | `mevaloper195tqpa956phnwm4475w53muhmpxamddjpcfmlh` |
+| Same 20 bytes re-encoded as an account | `me195tqpa956phnwm4475w53muhmpxamddjsvtlwj` |
+| Same 20 bytes as an `0x` address | `0x2d1600f4b4d06f376eb5f51d48ef97d84dddb5b2` |
+| Hub bank balance (`umec`) | `8387668` |
+| EVM balance at the `0x` form (`eth_getBalance`) | `83876680000000000` wei |
+
+This proves, on live data, that:
+
+- a `me1` address and its `0x` address are the **same account**; and
+- **1 `umec` = 10^10 wei**, i.e. `1 MEC = 10^8 umec = 10^18 wei` (18 EVM
+  decimals, the standard Ethermint layout).
+
+This also settles the earlier `10^6` vs `10^8` conflict in favour of `10^8`,
+confirmed independently below by on-chain denom metadata.
+
+### Token denomination, from on-chain denom metadata
+
+`GET /cosmos/bank/v1beta1/denoms_metadata` on the Hub REST API
+(`https://beta-hub-1317.explorer-testnet.me`) returns:
+
+```json
+{"denom":"umec","exponent":0},{"denom":"MEC","exponent":8}
+```
+
+So **1 MEC = 10^8 umec**, and with the 10^10 wei ratio above,
+**1 MEC = 10^18 wei**. That resolves the denomination conflict (the node guide
+saying `10^6` is wrong for this chain).
+
+A cost implication for the demo: at `7 wei` gas price, a ~150,000 gas contract
+deployment costs ≈ 1,050,000 wei ≈ 1.05 × 10^-12 MEC. Gas is not a practical
+constraint; only the faucet claim itself is.
+
+### Address derivation self-check
+
+The `0x` → `me1` conversion (plain Bech32 of the 20 address bytes, HRP `me`) was
+implemented and validated two ways before being used for the faucet address:
+
+1. Bech32 conformance against the BIP-173 P2WPKH and P2WSH test vectors.
+2. Submitting a deliberately corrupted address to the Hub REST API returned
+   `decoding bech32 failed: invalid checksum (expected 7txkke got 7txkkz)`,
+   while the real derived address returned `account … not found`. The node
+   therefore accepts our checksum, which a wrong encoder cannot.
+
+The derived address for the dedicated test wallet exists only in the
+git-ignored `backend/.env.testwallet`. Do not paste the private key anywhere;
+it is a throwaway testnet-only key and must never be used on mainnet.
+
+### Faucet rules (official page, checked 2026-12-15)
+
+From `https://www.mec.me/en-US/faucet`:
+
+- Limited to **one claim per address per day**, resetting at 00:00 UTC.
+- **2 MEC** of test tokens per claim.
+- Requires wallet address, **email + verification code**, and an ME ID login.
+- Test tokens have no value, are testnet-only, and cannot be used on mainnet.
+
+Because a claim needs an email verification code, it cannot be automated by this
+project. The claim is a manual browser step performed by a team member for the
+dedicated test wallet address.
+
+### RollApp requirement
+
+The team reply states a RollApp is not required if at least one core feature
+runs on ME Hub. QuantTrust's core chain feature (audit anchoring) runs as an EVM
+contract on ME Hub, so no RollApp is planned. This is a scope decision, recorded
+here so it is not re-litigated later.
 
 ## SDK source findings (official `openmetaearth/me-docs`, 2026-12-15)
 
@@ -99,10 +209,14 @@ Read from the official documentation source repository (not the rendered site):
   bytecode" for an ERC20 token. This is an example, not a normative compiler
   version or `evmVersion` guarantee.
 - **Test tokens (SDK FAQ):** "Please contact the Meta Earth team to obtain
-  testnet tokens." No self-serve faucet is documented.
+  testnet tokens." **Superseded**: the Hub faucet is live and self-serve
+  (2 MEC per address per day, ME ID + email code) — see the faucet section
+  above.
 - **Account denomination conflict:** `account-model.md` states
   `1 MEC = 100,000,000 umec`, while the testnet node guide states
-  `1 MEC = 10^6 umec`. These conflict and need clarification.
+  `1 MEC = 10^6 umec`. **Resolved in favour of `10^8`** by on-chain denom
+  metadata (`umec` exponent 0, `MEC` exponent 8); the node guide figure is
+  wrong for this chain. See "Token denomination" above.
 
 ## Official-source verification table
 
@@ -110,36 +224,36 @@ Read from the official documentation source repository (not the rendered site):
 |---|---|---|---|---|---|
 | Testnet Hub RPC (not EVM JSON-RPC) | `https://beta-hub-26657.explorer-testnet.me` | [For Developers](https://docs.mec.me/docs/development-guides/for-developers); [Testnet Node Setup Guide](https://docs.mec.me/docs/development-guides/developer-guide/node-deployment/testnet-node-setup-guide) | 2026-12-15 | CONFIRMED | Official sources label this as the ME Hub RPC / node RPC. The node guide shows CometBFT-style `/status` requests. Do not configure this as an EVM JSON-RPC URL without explicit confirmation. |
 | Testnet Hub REST API (not EVM JSON-RPC) | `https://beta-hub-1317.explorer-testnet.me` | [For Developers](https://docs.mec.me/docs/development-guides/for-developers); [Testnet Node Setup Guide](https://docs.mec.me/docs/development-guides/developer-guide/node-deployment/testnet-node-setup-guide) | 2026-12-15 | CONFIRMED | Officially listed as Hub REST API. It is not the EVM JSON-RPC endpoint. |
-| Testnet EVM JSON-RPC | `http://118.175.0.249:8545` — SDK testnet default | [Meta Earth JS SDK](https://docs.mec.me/docs/development-guides/developer-guide/js-sdk) (official me-docs source) | 2026-12-15 | CONFIRMED | Official SDK source states the testnet EVM default; a read-only probe on 2026-12-15 confirmed it responds and returns chain ID `400`. It is HTTP, so HTTPS browser apps cannot call it (mixed content); a CLI/backend can. Do not substitute the Hub port-26657 URL. |
+| Testnet EVM JSON-RPC | `https://beta-hub-8545.explorer-testnet.me` | Official Meta Earth team reply, relayed 2026-12-15 (see "Official Meta Earth team reply" above) | 2026-12-15 | CONFIRMED | Named explicitly by Meta Earth support as the Hub testnet EVM RPC. Read-only probe on 2026-12-15: HTTP 200 over HTTPS, `eth_chainId` `0x190`, `net_version` `400`, `eth_gasPrice` `7` wei. HTTPS avoids mixed-content blocking for browser callers. The older SDK-documented `http://118.175.0.249:8545` returns the same chain and is now a fallback only. Do not substitute the Hub port-26657 URL. |
 | Mainnet Hub RPC | No public service URL confirmed. The mainnet node guide uses local `127.0.0.1:26657` for a self-hosted node. | [Mainnet Node Setup Guide](https://docs.mec.me/docs/development-guides/developer-guide/node-deployment/mainnet-node-setup-guide) | 2026-12-15 | TBD | A local node listener is not a public provider endpoint. Need the official public Hub RPC URL if one is required. |
 | Mainnet EVM JSON-RPC | No URL found | [Meta Earth JS SDK](https://docs.mec.me/docs/development-guides/developer-guide/js-sdk); [EVM compatibility announcement](https://www.mec.me/en-US/developer-blog/me-network-goes-evm-compatible-embracing-the-ethereum-ecosys) | 2026-12-15 | TBD | The SDK says mainnet EVM operations require explicit `evmRpcUrl` and `evmChainId`, but supplies no mainnet values. The September 2026 blog announces mainnet EVM compatibility but gives no endpoint. |
 | Testnet Hub chain ID string | `mechain_400-1` | [For Developers](https://docs.mec.me/docs/development-guides/for-developers); [Testnet Node Setup Guide](https://docs.mec.me/docs/development-guides/developer-guide/node-deployment/testnet-node-setup-guide) | 2026-12-15 | CONFIRMED | This is the Hub/Cosmos-style chain identifier used by `med` and Hub documentation. It is not the EVM numeric chain ID. |
-| Testnet EVM numeric chain ID | `400` — SDK testnet default | [Meta Earth JS SDK](https://docs.mec.me/docs/development-guides/developer-guide/js-sdk) (official me-docs source) | 2026-12-15 | CONFIRMED | Official SDK source states chain ID `400`, and a read-only probe of the SDK endpoint on 2026-12-15 **observed `400` live**. The v2.0.16 release PR title mentions `2404` (next row); that change is not reflected in the current SDK source or the live endpoint, so `400` is the value to use for testnet. |
-| Testnet EVM numeric chain ID candidate (v2.0.16) | `2404` — inferred only from PR titles in the official GitHub release (`fix: evm chainid set to 2404 (#1288)`, `fix: hardcode evm chainid (#1447)`) | [me-hub GitHub Release v2.0.16](https://github.com/openmetaearth/me-hub/releases/tag/v2.0.16) | 2026-12-15 | UNCONFIRMED | A PR title is not a normative parameter statement. Treat `2404` as a candidate to confirm with Meta Earth, not a configured value. |
+| Testnet EVM numeric chain ID | `400` (0x190) | Official Meta Earth team reply, relayed 2026-12-15; corroborated by [Meta Earth JS SDK](https://docs.mec.me/docs/development-guides/developer-guide/js-sdk) | 2026-12-15 | CONFIRMED | Meta Earth support states "The EVM chain ID is 400 (0x190). mechain_400-1 is the Cosmos chain ID." Live probe returns `0x190`. Configured value is `400`; the app validates it before use. |
+| Testnet EVM numeric chain ID candidate (v2.0.16) | `2404` — inferred only from PR titles in the official GitHub release (`fix: evm chainid set to 2404 (#1288)`, `fix: hardcode evm chainid (#1447)`) | [me-hub GitHub Release v2.0.16](https://github.com/openmetaearth/me-hub/releases/tag/v2.0.16) | 2026-12-15 | SUPERSEDED | Not the HARBOR testnet EVM chain ID. The official team reply names `400`, and the live endpoint reports `400`. Recorded only so the earlier confusion is auditable; never configure `2404`. |
 | Mainnet Hub chain ID string | `me-chain` | [For Developers](https://docs.mec.me/docs/development-guides/for-developers); [Mainnet Node Setup Guide](https://docs.mec.me/docs/development-guides/developer-guide/node-deployment/mainnet-node-setup-guide) | 2026-12-15 | CONFIRMED | This is the Hub chain-ID string in official Hub documentation. It is not a numeric EVM chain ID. |
 | Mainnet EVM numeric chain ID | No value found | [Meta Earth JS SDK](https://docs.mec.me/docs/development-guides/developer-guide/js-sdk); [EVM compatibility announcement](https://www.mec.me/en-US/developer-blog/me-network-goes-evm-compatible-embracing-the-ethereum-ecosys) | 2026-12-15 | TBD | The SDK requires an explicit `evmChainId` for mainnet but does not state it. The Hub string `me-chain` is not a substitute. |
 | Testnet network name | Meta Earth public testnet / Beta Testnet; SDK network enum uses `testnet` | [Testnet Node Setup Guide](https://docs.mec.me/docs/development-guides/developer-guide/node-deployment/testnet-node-setup-guide); [Meta Earth JS SDK](https://docs.mec.me/docs/development-guides/developer-guide/js-sdk) | 2026-12-15 | CONFIRMED | The SDK's `testnet` is a network selector, not a numeric chain ID. The Hub docs also use "Meta Earth-testnet" and "Beta testnet." |
 | Mainnet network name | Meta Earth mainnet; SDK network enum uses `mainnet` | [For Developers](https://docs.mec.me/docs/development-guides/for-developers); [Meta Earth JS SDK](https://docs.mec.me/docs/development-guides/developer-guide/js-sdk) | 2026-12-15 | CONFIRMED | Name only; it does not supply EVM connection parameters. |
-| Testnet Hub token symbol and minimum unit | `MEC`; `umec`; official node guide states `1 MEC = 10^6 umec` | [Testnet Node Setup Guide](https://docs.mec.me/docs/development-guides/developer-guide/node-deployment/testnet-node-setup-guide) | 2026-12-15 | CONFIRMED | Confirmed for Hub token denomination as written in the Hub guide. It does not confirm the EVM native gas token or EVM denomination semantics. |
+| Testnet Hub token symbol and minimum unit | `MEC` (display, 8 decimals) and `umec` (base unit); **1 MEC = 10^8 umec** | Hub REST `GET /cosmos/bank/v1beta1/denoms_metadata` on `https://beta-hub-1317.explorer-testnet.me`, read 2026-12-15 | 2026-12-15 | CONFIRMED | On-chain denom metadata: `umec` exponent 0, `MEC` exponent 8. This **resolves** the earlier `10^6` (node guide) vs `10^8` (account model) conflict in favour of `10^8`; the node guide figure is wrong for this chain. |
 | Mainnet Hub token symbol / minimum unit | `MEC` is listed; mainnet guide uses `umec` in examples | [For Developers](https://docs.mec.me/docs/development-guides/for-developers); [Mainnet Node Setup Guide](https://docs.mec.me/docs/development-guides/developer-guide/node-deployment/mainnet-node-setup-guide) | 2026-12-15 | CONFIRMED | This confirms Hub documentation/examples. It does not establish the EVM native gas token. |
-| EVM native gas token and smallest unit | Ethermint-based EVM (`ethermint.evm.v1`, `ethermint.feemarket.v1`); gas is the native Hub token | [Meta Earth JS SDK](https://docs.mec.me/docs/development-guides/developer-guide/js-sdk) (official me-docs source) | 2026-12-15 | CONFIRMED | Because the EVM runs via Ethermint on the Hub, EVM gas is paid in the Hub native token (MEC/umec) with an EIP-1559 fee market. The exact denomination is conflicting: `account-model.md` says `1 MEC = 100,000,000 umec`, the node guide says `10^6 umec`. Denomination needs clarification before converting gas values. |
+| EVM native gas token and smallest unit | Gas is `umec`; **1 umec = 10^10 wei**, so **1 MEC = 10^18 wei** | Live chain comparison: Hub bank balance vs `eth_getBalance` for the same account (see "Address model and funding" above) | 2026-12-15 | CONFIRMED | Measured, not inferred: bank `8387668 umec` ↔ EVM `83876680000000000` wei at the same 20 bytes. 18 EVM decimals, the standard Ethermint layout. Gas at `7 wei` makes a demo deployment cost ≈ 10^-12 MEC, so gas is not a funding constraint. |
 | Solidity compiler version | No supported Solidity version found | [Smart Contract Development Guide](https://docs.mec.me/docs/development-guides/developer-guide/smart-contract-development); [Meta Earth JS SDK](https://docs.mec.me/docs/development-guides/developer-guide/js-sdk) | 2026-12-15 | TBD | Official sources describe EVM deployment of compiled bytecode but do not specify supported `solc` versions or a required compiler range. |
 | EVM hardfork / opcode compatibility | SDK page mentions a "Paris-compatible" artifact in its demo only | [Meta Earth JS SDK](https://docs.mec.me/docs/development-guides/developer-guide/js-sdk) | 2026-12-15 | UNCONFIRMED | This is an example artifact, not a normative statement that the target network supports Paris or excludes later forks such as Shanghai. Need the active EVM revision and the tested compiler `evmVersion`. |
 | General EVM compatibility | Official blog states ME Network mainnet is EVM-compatible; official SDK documents EVM deployment, calls, and inspection | [EVM compatibility announcement](https://www.mec.me/en-US/developer-blog/me-network-goes-evm-compatible-embracing-the-ethereum-ecosys); [Meta Earth JS SDK](https://docs.mec.me/docs/development-guides/developer-guide/js-sdk) | 2026-12-15 | CONFIRMED | This confirms the published compatibility claim and SDK feature documentation, not the current EVM endpoint, chain ID, compiler target, or successful operation of this project on Testnet. |
 | EVM gas estimation behavior in SDK | SDK says EVM deployment and writes estimate gas and add a 20% margin; optional gas limit and EIP-1559 fee fields are accepted | [Meta Earth JS SDK](https://docs.mec.me/docs/development-guides/developer-guide/js-sdk) | 2026-12-15 | CONFIRMED | This describes SDK behavior. It does not confirm that the target network currently accepts EIP-1559 fields or establish fee-market parameters. |
 | EVM fee mechanism / price policy | No EVM-specific authoritative fee policy found | [Network Details](https://docs.mec.me/docs/getting-started-for-developers/network-details); [Meta Earth JS SDK](https://docs.mec.me/docs/development-guides/developer-guide/js-sdk) | 2026-12-15 | TBD | Network Details includes GasFee discussion for ME DA and Hub/DA economics; it must not be treated as EVM gas policy. The mainnet node guide's `0.025umec` is a Hub node `minimum-gas-prices` example, not confirmed EVM pricing. |
-| Testnet explorer base URL | Official sources list `https://explorer-testnet.me/` and `https://www.explorer-testnet.me/`; node guide also references `https://explorer-testnet.mechain.io/` for trust-height lookup | [For Developers](https://docs.mec.me/docs/development-guides/for-developers); [Testnet Node Setup Guide](https://docs.mec.me/docs/development-guides/developer-guide/node-deployment/testnet-node-setup-guide) | 2026-12-15 | UNCONFIRMED | Official pages show inconsistent hostnames. The For Developers page labels the explorer "under development." Confirm the canonical current explorer host before publishing links. No EVM transaction or contract URL path was specified. |
-| Mainnet explorer base URL | `https://explorer.mec.me/` | [For Developers](https://docs.mec.me/docs/development-guides/for-developers); [Mainnet Node Setup Guide](https://docs.mec.me/docs/development-guides/developer-guide/node-deployment/mainnet-node-setup-guide) | 2026-12-15 | CONFIRMED | Base URL only. The exact EVM transaction and contract page paths are not documented in the sources checked. |
-| Explorer transaction/contract URL format | No confirmed `/tx/{hash}` or `/address/{address}` pattern found | [For Developers](https://docs.mec.me/docs/development-guides/for-developers); [Testnet Node Setup Guide](https://docs.mec.me/docs/development-guides/developer-guide/node-deployment/testnet-node-setup-guide) | 2026-12-15 | TBD | Need canonical EVM transaction and contract URL templates, including whether the testnet explorer supports EVM records. Never construct or publish a guessed explorer URL. |
+| Testnet explorer base URL | `https://www.explorer-testnet.me/` (HTTP 200) | Official Meta Earth team reply host family `*.explorer-testnet.me`; direct check 2026-12-15 | 2026-12-15 | UNCONFIRMED | The host responds and serves a single-page explorer app whose own bundle defines `blocks`, `transactions`, `accountDetails`, `validators`, `tokenList`, `rollupList`, `da`. No official page states that this host is the canonical testnet explorer, and the older docs list conflicting hostnames. Base host only. |
+| Mainnet explorer base URL | `https://explorer.mec.me/` | [For Developers](https://docs.mec.me/docs/development-guides/for-developers); [Mainnet Node Setup Guide](https://docs.mec.me/docs/development-guides/developer-guide/node-deployment/mainnet-node-setup-guide); ME site nav "Block Explorer" | 2026-12-15 | CONFIRMED | Reachable. Base URL only; mainnet is out of scope for this project. |
+| Explorer transaction/contract URL format | Candidate shape `/en-US/transactions/{hash}` and `/en-US/accountDetails/{address}`, read from the testnet explorer's own JS bundle (`ROUTER_PREFIX="/:routerLang"`, `path:`${ROUTER_PREFIX}/transactions`` + child `:hash`) | `https://www.explorer-testnet.me/static/js/index.DZjM2caF.js`, read 2026-12-15 | 2026-12-15 | UNCONFIRMED | **Not published or used anywhere in this project.** The site refuses automated browsers (`alert("Developer tool detected, page will be closed")`), so the path could not be confirmed to render an EVM transaction, and the explorer looks Cosmos-flavoured (blocks/validators/nfts/da) where the Cosmos tx hash differs from the EVM tx hash. Needs one human check in a normal browser after our first real transaction exists. Never construct or publish a guessed explorer URL. |
 | EVM contract deployment method | SDK exposes `deployEvmContract` using ABI, bytecode, sender, and constructor arguments; SDK says EVM operations use Ethers.js | [Meta Earth JS SDK](https://docs.mec.me/docs/development-guides/developer-guide/js-sdk) | 2026-12-15 | CONFIRMED | This confirms the documented SDK workflow. It does not confirm a ME-specific Foundry deployment recipe, supported compiler settings, or that Foundry is the official deployment mechanism. |
 | Foundry/Hardhat/Solidity guidance | Official For Developers page lists Hardhat, Truffle, Foundry, and Remix as recommended tools | [For Developers](https://docs.mec.me/docs/development-guides/for-developers) | 2026-12-15 | CONFIRMED | Tool names are listed, but no ME-specific pinned version, compiler version, EVM target, or tested deployment configuration is supplied. |
 | EVM receipt query method | SDK EVM operations return transaction hashes and accept a `confirmations` option; no EVM receipt method/path is explicitly documented in the page | [Meta Earth JS SDK](https://docs.mec.me/docs/development-guides/developer-guide/js-sdk) | 2026-12-15 | UNCONFIRMED | SDK's `getTransaction(hash, 'hub')` documents the Cosmos endpoint `/cosmos/tx/v1beta1/txs/${hash}` and is not evidence of an EVM receipt API. Need the supported EVM receipt/status query and confirmation semantics. |
 | Hub transaction query path | `/cosmos/tx/v1beta1/txs/${hash}` | [Meta Earth JS SDK](https://docs.mec.me/docs/development-guides/developer-guide/js-sdk) | 2026-12-15 | CONFIRMED | This is the SDK's Hub transaction query path; do not treat it as an EVM JSON-RPC receipt API. |
 | EVM sender account model | SDK says EVM write sender "must be an ETH-derived `me1` account already created or imported through `sdk.wallet`" | [Meta Earth JS SDK](https://docs.mec.me/docs/development-guides/developer-guide/js-sdk) (official me-docs source) | 2026-12-15 | CONFIRMED | The `me1` Bech32 address is the Ethermint encoding of the same secp256k1 account as its `0x` address (SDK exposes `convert0xToMeAddress`/`convertMeTo0xAddress`). Signing is Ethermint `ethsecp256k1` (secp256k1 + Keccak). This is a standard account, NOT necessarily ME-ID-certified; ME-ID binding (`bindSubAccount`) is a separate optional step. |
-| EVM gas funding path | Not documented | — | 2026-12-15 | TBD | Need confirmation whether Hub `umec` balance is the EVM balance at a `0x` address, and how an EVM-derived account is funded on testnet. |
+| EVM gas funding path | Hub `umec` balance **is** the EVM balance at the `0x` form of the same account; funded via the Hub faucet | Live chain comparison (bank vs `eth_getBalance`) 2026-12-15; faucet page https://www.mec.me/en-US/faucet | 2026-12-15 | CONFIRMED | Verified with real chain state for an account this project does not control (a validator). So funding the `me1`/`0x` address through the faucet funds EVM gas too. |
 | Plain EOA signing (web3.py) | SDK uses Ethers.js with Ethermint `ethsecp256k1` | [Meta Earth JS SDK](https://docs.mec.me/docs/development-guides/developer-guide/js-sdk) (official me-docs source) | 2026-12-15 | TBD | Ethermint's `ethsecp256k1` is standard secp256k1 + Keccak, and a `0x` address maps 1:1 to a `me1` address. A web3.py EOA should therefore be usable, but this has NOT been verified with a live signed transaction; verify with one small testnet transfer before relying on it. |
 | Testnet persistence | Official Node Guide states the testnet "may reset periodically"; Network Details lists "Data Persistence: May reset" | [Testnet Node Setup Guide](https://docs.mec.me/docs/development-guides/developer-guide/node-deployment/testnet-node-setup-guide); [Network Details](https://docs.mec.me/docs/getting-started-for-developers/network-details) | 2026-12-15 | CONFIRMED | A reset invalidates deployed contract addresses and prior transactions. Integration must handle re-deployment and re-anchoring after a reset. |
-| Test-token access | Official sources give differing guidance: faucet URL is listed; other official pages say faucet is under development or to contact the team | [Testnet Node Setup Guide](https://docs.mec.me/docs/development-guides/developer-guide/node-deployment/testnet-node-setup-guide); [For Developers](https://docs.mec.me/docs/development-guides/for-developers); [Meta Earth JS SDK](https://docs.mec.me/docs/development-guides/developer-guide/js-sdk) | 2026-12-15 | UNCONFIRMED | Need current EVM-compatible test-token acquisition instructions, eligible token/denomination, limits, and whether the listed faucet funds EVM-derived accounts. The SDK FAQ says contact the Meta Earth team. |
+| Test-token access | Self-serve Hub faucet: **2 MEC per address per day**, reset 00:00 UTC, requires ME ID login + email code | https://www.mec.me/en-US/faucet (page read 2026-12-15); official team reply item 4 | 2026-12-15 | CONFIRMED | The faucet exists and is live, contradicting the SDK FAQ's "contact the team". Claiming requires an email verification code, so it is a manual browser step by a team member, never automated. The reply also notes one claim per address per day — so use a dedicated test wallet rather than the team's main wallet. |
 
 ## Important official-source conflicts and limitations
 
@@ -178,27 +292,35 @@ Read from the official documentation source repository (not the rendered site):
 
 ## Items requiring confirmation from Meta Earth support
 
-Resolved by official SDK source + live read-only probe (2026-12-15): EVM RPC
-(`http://118.175.0.249:8545`), EVM chain ID (`400`), EVM is Ethermint-based, and
-the sender is an ETH-derived `me1` account (standard secp256k1, not
-ME-ID-certified).
+**Resolved (2026-12-15)** — no longer blockers:
 
-Still requiring confirmation before live writes:
+| Former blocker | Resolution |
+|---|---|
+| Testnet EVM RPC URL | `https://beta-hub-8545.explorer-testnet.me` — official team reply, live-probed |
+| EVM chain ID, and `2404` vs `400` | `400` (`0x190`) — official team reply, live-probed |
+| `1 MEC = 10^6` vs `10^8 umec` | `10^8` — on-chain denom metadata; `1 MEC = 10^18 wei` measured |
+| EVM gas funding path | Hub `umec` balance is the EVM balance at the same account; faucet funds it |
+| Test-token acquisition | Self-serve Hub faucet, 2 MEC/address/day, ME ID + email code |
+| Whether a RollApp is required | Not required if a core feature runs on ME Hub |
+| Address mapping `0x` ↔ `me1` | Verified against live chain state for a third-party account |
 
-1. **Solidity compiler version and `evmVersion`** — the SDK demo only shows a
-   "Paris-compatible" example; no supported `solc` range or hardfork is
-   documented.
-2. **Token denomination** — `1 MEC = 10^6 umec` (node guide) vs
-   `1 MEC = 10^8 umec` (account model). Needed to convert EVM gas values to a
-   human-readable token amount.
-3. **Explorer transaction/contract URL template** — only base domains are known.
-4. **Receipt lookup and confirmation/finality semantics** — Ethermint implies
-   standard `eth_getTransactionReceipt`, but this is not explicitly documented.
-5. **Test-token acquisition** — SDK FAQ says "contact the Meta Earth team";
-   no self-serve faucet is documented.
-6. **The `2404` vs `400` anomaly** — the v2.0.16 release PR title mentions
-   `2404`, but the current SDK source and live endpoint both use `400`. Confirm
-   which is intended for the HARBOR testnet before recording a transaction.
+Still open before a real write (in priority order):
+
+1. **Test MEC in the dedicated wallet** — the only step that needs a human: claim
+   at https://www.mec.me/en-US/faucet for the test wallet address. Everything
+   else can proceed without it, but no broadcast is possible until it lands.
+2. **Solidity compiler version and `evmVersion`** — no official supported range
+   is documented. Our contract is compiled with `solc 0.8.24`,
+   `evm_version = "paris"`, and the compiled runtime contains no `PUSH0`
+   opcodes, so it does not depend on a Shanghai-era EVM. The first deployment
+   attempt is the real test; if it fails on an opcode, that is a finding to
+   record, not something to work around silently.
+3. **Receipt lookup and confirmation/finality semantics** — `eth_getTransactionReceipt`
+   is implied by Ethermint but not officially documented. Confirm with our own
+   first transaction (status, block number, how many confirmations the team
+   considers final) before enabling the `confirmed` state in the app.
+4. **Explorer transaction URL template** — one human check of a real hash in a
+   normal browser. Until then, the product renders no explorer links.
 
 Mainnet parameters remain fully out of scope.
 
@@ -206,16 +328,26 @@ Mainnet numeric EVM chain ID, EVM RPC endpoint, gas policy, and explorer paths m
 
 ## Integration gate
 
-Do not deploy a contract, submit a live transaction, or enable `chain_adapter=me_network` until all of the following are satisfied:
+Do not deploy a contract, submit a live transaction, or enable
+`chain_adapter=me_network` writes until every requirement below is met. Status
+as of **2026-12-15**:
 
-- The official current Testnet EVM RPC URL and numeric EVM chain ID are confirmed independently of Hub chain IDs.
-- The application can validate the connected chain ID before signing or broadcasting.
-- Testnet EVM gas token, fee mechanism, and a funding path are confirmed.
-- Solidity compiler and EVM hardfork compatibility are confirmed.
-- The contract ABI, deployment process, receipt lookup, and on-chain readback method are defined.
-- The canonical explorer host and URL patterns are confirmed before generating explorer links.
-- The adapter, pending/confirmed/failed lifecycle, idempotent retry, and on-chain readback tests pass against a controlled test environment.
-- A dedicated test-only signer is used. No main wallet key is requested or used.
-- Any test transaction is manually authorized and independently verifiable. No transaction hash, address, block, or result is recorded until it actually exists.
+| Gate requirement | Status | Evidence |
+|---|---|---|
+| Official Testnet EVM RPC URL + numeric EVM chain ID confirmed independently of Hub chain IDs | **PASS** | Official team reply + live probe (`https://beta-hub-8545.explorer-testnet.me`, chain ID `400`) |
+| Application validates the connected chain ID before signing or broadcasting | **PASS** | `MEChainAdapter` refuses to build when `QT_EVM_CHAIN_ID` is missing and compares it with `eth_chainId` |
+| EVM gas token, fee mechanism, and a funding path confirmed | **PASS** | `umec` gas, `1 MEC = 10^18 wei` measured; Hub faucet funds the same account |
+| Dedicated test-only signer, no main-wallet key | **PASS** | Throwaway key in git-ignored `backend/.env.testwallet`; key never printed or committed |
+| Solidity compiler + EVM hardfork compatibility confirmed | **PARTIAL** | `solc 0.8.24` / `evm_version = "paris"`, 0 `PUSH0` opcodes, 22 Foundry tests pass locally. No official supported range is published, so acceptance is proven only by the first real deployment. |
+| Receipt lookup and on-chain readback method defined | **PARTIAL** | Readback via `getAudit`/`auditExists` is implemented in the contract and adapter; receipt/finality semantics for `eth_getTransactionReceipt` on this chain are unconfirmed until our first transaction |
+| Canonical explorer host and URL patterns confirmed before generating explorer links | **OPEN (mitigated)** | Patterns unconfirmed → the product renders **no** links at all, rather than a guessed one |
+| Pending/confirmed/failed lifecycle and idempotent retry tested against the real testnet | **OPEN** | Mock-backed lifecycle tests pass; no real transaction exists yet |
+| Test MEC present in the dedicated wallet | **OPEN — human step** | Faucet requires an email verification code; cannot be automated |
+| Every live transaction manually authorized and independently verifiable | **POLICY IN PLACE** | No broadcast is attempted without an explicit go-ahead; nothing is recorded until it exists on chain |
 
-**Current gate result:** Not passed. Local/mock work and a no-write implementation skeleton may proceed, but real Testnet writes are blocked.
+**Current gate result:** connection and funding facts are resolved; the only
+true external blocker is test MEC. Two technical facts (compiler/hardfork
+acceptance, receipt/finality semantics) can only be closed by the first real
+transaction, which must be small, explicitly authorized, and read back on
+chain before any result is recorded. Explorer links stay off until a human
+confirms the URL pattern.

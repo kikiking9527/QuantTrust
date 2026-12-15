@@ -1,139 +1,120 @@
-# Questions to send the Meta Earth team
+# Meta Earth team contact — status
 
-Purpose: unblock the ME Network integration gate (`docs/ME_NETWORK_NOTES.md`
-§"Integration gate"). Every item below is something we could not confirm from
-public docs and must not guess.
+Purpose: track what we needed to confirm from Meta Earth, what is now resolved,
+and what (if anything) still needs to be asked.
 
-Status: **not yet sent.** Update this file with the reply date and the answers,
-then move confirmed values into `docs/ME_NETWORK_NOTES.md`.
-
----
-
-## 1. Prepare a dedicated test wallet first
-
-Do **not** use a personal or main wallet. Generate a throwaway testnet key
-locally and store it only in your password manager plus an untracked `.env`:
-
-```sh
-cast wallet new
-# Address:     0x....
-# Private key: 0x....   <-- never commit, never paste into chat, never send to anyone
-```
-
-`.env` is already git-ignored (`.env`, `.env.*`). Never put the private key in
-source, logs, screenshots, or a message to the ME team.
-
-The same key has two address encodings (Ethermint: one secp256k1 account, two
-views):
-
-- `0x...` — EVM/JSON-RPC view (what Foundry, web3.py, explorers use).
-- `me1...` — Cosmos/Bech32 view (what a Hub-side faucet usually expects).
-
-Derive the `me1` form with the Meta Earth JS SDK
-(`convert0xToMeAddress`, documented in
-[ME JS SDK](https://docs.mec.me/docs/development-guides/developer-guide/js-sdk)),
-or simply send the `0x` address and ask the team to convert — they own both
-layers, so this is trivial for them.
-
-**Provide both addresses in the message** so a faucet operator can use whichever
-their tooling expects.
+Status: **most questions answered 2026-12-15** by an official Meta Earth support
+reply relayed by another HARBOR team. Confirmed values were moved into
+`docs/ME_NETWORK_NOTES.md` with the verification method for each. Only a short
+follow-up message remains (section 4).
 
 ---
 
-## 2. Message to send (copy as-is)
+## 1. Reply received (2026-12-15), verbatim
 
-> Subject: HARBOR 2026 — QuantTrust testnet access + EVM parameter confirmation
+> 1. Hub testnet EVM RPC: https://beta-hub-8545.explorer-testnet.me. The EVM
+>    chain ID is 400 (0x190). mechain_400-1 is the Cosmos chain ID.
+> 2. Self-hosting: You don't need to run a med node. The public RPC above is
+>    available for testing.
+> 3. RollApp: A RollApp isn't required if at least one core feature runs on ME
+>    Hub. See the ME Pass Open Platform
+>    (https://mepassportal-open.mec.me/en-US) for more details.
+> 4. Test MEC: Please use another Hub testnet wallet address to claim more test
+>    MEC from the Hub faucet (https://www.mec.me/en-US/faucet).
+> 5. ME ID verification: The SDK provides `getMeIdByAddress` for the primary
+>    wallet address and `getMeIdBySubAccount` for a linked subaccount.
+
+Source: relayed by another HARBOR team, not an official document page. Every
+claim used by this project was independently re-checked (live probe, on-chain
+metadata, official page read) and is recorded with that check in
+`docs/ME_NETWORK_NOTES.md`.
+
+## 2. Question status
+
+| # | Question | Status | Answer / evidence |
+|---|---|---|---|
+| 1 | Public testnet EVM RPC and stability | **ANSWERED** | `https://beta-hub-8545.explorer-testnet.me`, live-probed over HTTPS. Rate limits not stated — treat as a shared public endpoint and keep polling low. |
+| 2 | `400` vs `2404` chain ID | **ANSWERED** | `400` (`0x190`); `mechain_400-1` is the Cosmos chain ID. Live `eth_chainId` = `0x190`. |
+| 3 | Accepted `evmVersion` / `PUSH0` support | **STILL OPEN** | Not answered. Mitigated: we target `solc 0.8.24` + `paris` with no `PUSH0` opcodes, so the bytecode does not depend on a Shanghai-era EVM. The first deployment is the real test. |
+| 4 | Test token access | **ANSWERED** | Self-serve Hub faucet, 2 MEC per address per day, ME ID login + email code. Manual step; cannot be automated. |
+| 5 | `1 MEC = 10^6` vs `10^8 umec` | **ANSWERED (independently)** | On-chain denom metadata: `umec` exponent 0, `MEC` exponent 8 → `10^8`. Measured: `1 MEC = 10^18 wei`. |
+| 6 | Testnet explorer base URL + tx URL template | **PARTIALLY ANSWERED** | Base host `https://www.explorer-testnet.me/` responds; exact tx/address path is **unconfirmed** (see section 3). The product therefore renders no explorer links. |
+| 7 | Deployment restrictions (contract size, precompiles, CREATE) | **NOT ASKED / UNKNOWN** | No restrictions found in docs; contract runtime is 1,318 B, far below the 24 KB EIP-170 limit. First deployment attempt will reveal any restriction. |
+| 8 | Receipt behaviour and finality | **STILL OPEN** | Not answered. Will be established from our own first transaction (`eth_getTransactionReceipt`: status, block number) before the app advertises any `confirmed` state. |
+| 9 | Is ME ID binding required to deploy / for judging | **PARTIALLY ANSWERED** | The reply only describes the SDK read methods (`getMeIdByAddress`, `getMeIdBySubAccount`). It does **not** state that ME ID binding is required to deploy or to be judged. Treat binding as optional and do not claim otherwise. |
+| 10 | Anything else for HARBOR submissions | **ANSWERED (scope)** | A RollApp is not required if at least one core feature runs on ME Hub. Our audit anchoring runs as an EVM contract on ME Hub, so no RollApp is planned. |
+
+## 3. Remaining actions (ordered)
+
+1. **Claim test MEC — human step, blocks everything else.** Go to
+   https://www.mec.me/en-US/faucet, log in with ME ID, verify the email code,
+   and claim for the test wallet address in section 5. One claim per address per
+   day, 2 MEC per claim.
+2. **Confirm the explorer transaction URL by hand.** After our first real
+   transaction exists, open the testnet explorer in a normal browser (not
+   automation — it shows `Developer tool detected, page will be closed`) and
+   check whether the EVM transaction renders. Only then may the dashboard show a
+   link.
+3. **Record the first deployment and the first anchor** with real hash, block
+   number, and readback, then close the compiler/hardfork and receipt/finality
+   gate items in `docs/ME_NETWORK_NOTES.md`.
+
+## 4. Optional short follow-up message
+
+Only needed if the three open items above become a problem. Keep it short; do
+not re-ask what is already answered.
+
+> Subject: HARBOR 2026 — QuantTrust, 3 follow-ups after your 2026-12-15 reply
 >
 > Hello Meta Earth team,
 >
-> We are team `woodgatea`, building **QuantTrust** for HARBOR 2026 (AI & Trust
-> Infrastructure track). QuantTrust registers AI agent identities, enforces
-> scoped owner-granted permissions in the backend, and anchors a SHA-256 digest
-> of each audit report on ME Network so a third party can verify integrity.
+> Thanks for the previous reply — it unblocked our connection setup. We are team
+> `woodgatea` (QuantTrust, AI & Trust Infrastructure). Three small confirmations
+> remain:
 >
-> We have already read the JS SDK documentation and probed the public testnet
-> read-only. Before we deploy anything we need a few confirmations, because we
-> do not want to guess network parameters.
+> 1. Which EVM hardfork does the testnet currently run (`paris` / `shanghai` /
+>    `cancun`)? Is `PUSH0` supported? We compile with `solc 0.8.24` and
+>    `evmVersion = "paris"`, so we just need to know whether that is accepted.
+> 2. What is the exact transaction URL template on the testnet explorer, and
+>    does it display EVM (not only Cosmos) transactions and contracts? We would
+>    like to link our deployment for the judges.
+> 3. How many confirmations should we treat as final on the testnet, and is
+>    `eth_getTransactionReceipt` available with standard semantics? Is there a
+>    scheduled testnet reset we should plan a redeployment for?
 >
-> **What we observed ourselves (please correct us if this is wrong):**
->
-> - Testnet EVM JSON-RPC: `http://118.175.0.249:8545`
-> - `eth_chainId` returns `400`
-> - The EVM runs on Ethermint (`ethermint.evm.v1`, `ethermint.feemarket.v1`)
->   with an EIP-1559 fee market; `eth_gasPrice` returned `7` wei
-> - A `0x` account and its `me1` Bech32 account are the same secp256k1 key
->
-> **Questions:**
->
-> 1. **Endpoint.** Is `http://118.175.0.249:8545` the supported public testnet
->    EVM RPC, or should we use a different host / an API key? Is it stable
->    enough for a demo, and are there rate limits we should respect?
-> 2. **Chain ID.** `eth_chainId` returns `400`. Some of your published material
->    and SDK references mention `2404`. Which numeric chain ID must we use in
->    EIP-155 / EIP-1559 transaction signing against this testnet? Is `400`
->    correct for the current testnet and `2404` for a different network?
-> 3. **EVM revision / compiler.** Which `evmVersion` does the network accept
->    (`paris`, `shanghai`, `cancun`)? Specifically, is the `PUSH0` opcode
->    supported? We currently target `solc 0.8.24` with `evmVersion = "paris"`
->    to stay conservative, and would like to know if that is required or overly
->    conservative.
-> 4. **Test tokens.** Is there a self-service faucet for testnet MEC? If not,
->    could you send test MEC to the address below? We need enough to deploy one
->    small contract (≈1.3 KB runtime) and send roughly 100 anchor
->    transactions — a small amount should be more than enough.
->    - `me1...` (Hub address): `<FILL IN>`
->    - `0x...` (EVM address, same key): `<FILL IN>`
-> 5. **Denomination.** Your docs conflict: one page states `1 MEC = 10^8 umec`,
->    another states `10^6`. Which is correct for the current testnet? We need
->    this to display gas and balance values accurately.
-> 6. **Explorer.** What is the current testnet explorer base URL and the exact
->    transaction URL template (e.g. `/tx/<hash>`)? Do you support publishing
->    verified contract source, and if so which verifier / API key / Foundry
->    verify command should we use? We only want to show explorer links we can
->    actually open.
-> 7. **Deployment restrictions.** Are there any restrictions on deploying
->    contracts to the testnet EVM (permissioned deployment, contract size
->    limits, non-standard precompiles, deprecated opcodes)? Is `CREATE` /
->    standard `CREATE`-based Foundry deployment supported?
-> 8. **Receipts and finality.** Does `eth_getTransactionReceipt` behave like a
->    standard EVM node (status, logs, block number)? How many confirmations
->    should we treat as final, and should we expect reorgs on this testnet? Is
->    there a testnet reset schedule we should plan for (contract would be
->    redeployed)?
-> 9. **ME ID binding.** Is binding an ME ID to the deploying account
->    (`bindSubAccount` or similar) **required** to deploy a contract or to use
->    the testnet EVM, or is it optional for a dApp? Does HARBOR judging require
->    the deployed contract to be linked to a verified ME ID?
-> 10. **Anything else** we should know for a HARBOR 2026 submission that
->     interacts with the testnet (registration, allowlisting, telemetry,
->     expected usage limits)?
->
-> Thank you — a short answer to each numbered item is plenty. We will record the
-> confirmed values with your answer and link them in our submission.
+> Our test wallet (public addresses only): see section 5.
 >
 > Best regards,
 > `<your name>` — team `woodgatea`, QuantTrust
 
----
+## 5. Dedicated test wallet
 
-## 3. 中文要点
+Generated locally with `cast wallet new` on 2026-12-15 and stored **only** in the
+git-ignored `backend/.env.testwallet` (mode `600`). Throwaway testnet-only key.
 
-- **不要只问测试币。** 币只是最后一环；参数没确认就算拿到币也部署不了。上面 10 条打包一次问完，效率最高。
-- **地址给两个**：`me1...`（Hub 侧 faucet 用的）和 `0x...`（EVM 侧）。它们是同一把密钥的两种编码，不是两个账户。
-- **绝不发送**：私钥、助记词、keystore 文件。只发公钥地址。
-- **钱包专用**：`cast wallet new` 生成一次性测试钱包，私钥只存密码管理器 + 本地未跟踪 `.env`。
-- 第 2 条（`400` vs `2404`）和第 8 条（finality）是**我们无法自查**的，最容易被忽略，务必问到。
+| Encoding | Value |
+|---|---|
+| `0x` (EVM) | `0xfb552F4F79802bef41BD4caba9A76Fb36a12EaA9` |
+| `me1` (Hub) | `me1ld2j7nmesq477sdafj46nfm0kd4p964f7txkke` |
 
----
+How the `me1` form was produced and checked:
 
-## 4. 收到回复后
+- Implemented as plain Bech32 of the 20 address bytes with HRP `me`.
+- Validated against the BIP-173 P2WPKH and P2WSH test vectors.
+- The Hub REST API accepts our checksum: the derived address returns
+  `account … not found`, while a single corrupted character returns
+  `decoding bech32 failed: invalid checksum (expected 7txkke got 7txkkz)`. A
+  wrong encoder cannot produce an address the node decodes.
 
-1. 在 `docs/ME_NETWORK_NOTES.md` 的验证表里，把对应行从 `TBD` 改为
-   `CONFIRMED`，补上"回答来源（邮件/群聊）+ 日期"。
-2. 若 `evmVersion` 与我们的 `paris` 不同，同步更新
-   `contracts/foundry.toml` 并重跑 `forge test`。
-3. 若 chain ID 与 `QT_EVM_CHAIN_ID` 不同，更新 `.env`，并重跑适配器冒烟
-   （`scripts/check_me_testnet.py`）。
-4. 拿到测试币后先做一笔**最小测试转账**，验证 web3.py EOA 签名在 Ethermint
-   `ethsecp256k1` 下可用（`ME_NETWORK_NOTES.md` 中该行目前是 `TBD`），
-   再写合约部署逻辑。
+Never send, paste, log, or commit the private key. Only these two public
+addresses are shareable. Never use this key on mainnet.
+
+## 6. Rules that still apply
+
+- Send **public addresses only** — never a private key, mnemonic, or keystore.
+- Do not ask for parameters we can verify ourselves; the faucet and the chain
+  state already answer most of them, and verification is stronger than an email.
+- Whatever the answer, record the source and the date in
+  `docs/ME_NETWORK_NOTES.md`, and re-check any claim we rely on.
+- Nothing that touches ME Network may be described as live until a real
+  transaction is confirmed by readback and independently inspectable.

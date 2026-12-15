@@ -22,7 +22,7 @@ The end-to-end core workflow is implemented end to end (off-chain, with an expli
 
 The Phase 4 dashboard is in place: agent registration and selection, permission table with grant/revoke, protected-task runner with idempotent replay, an audit timeline with digest and chain status, and a verification panel. Every record is labelled `MOCK`, `OFF-CHAIN`, `PENDING`, `CONFIRMED` or `FAILED` according to what actually exists, and no explorer link is rendered because the ME testnet explorer URL template is still unverified.
 
-An audit-anchor contract exists in `contracts/` with Foundry tests, but it has **not** been deployed. Real ME Network anchoring is blocked by the integration gate in `docs/ME_NETWORK_NOTES.md`. Do not describe any chain integration as live until a real ME Network transaction has been confirmed and independently inspected.
+An audit-anchor contract exists in `contracts/` with Foundry tests, but it has **not** been deployed. Connection parameters for the ME testnet are confirmed (EVM RPC `https://beta-hub-8545.explorer-testnet.me`, chain ID `400`, `1 MEC = 10^18 wei`) and recorded with evidence in `docs/ME_NETWORK_NOTES.md`; what remains is test MEC in the dedicated test wallet, plus closing three technical facts with our first real transaction. Do not describe any chain integration as live until a real ME Network transaction has been confirmed by on-chain readback and is independently inspectable.
 
 ## API endpoints
 - `POST /api/agents`, `GET /api/agents`, `GET /api/agents/{id}`, `POST /api/agents/{id}/disable`

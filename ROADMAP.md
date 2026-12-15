@@ -31,11 +31,13 @@ Deadline-driven solo build. Prioritize one end-to-end workflow over feature brea
 ## Phase 3 — ME Network integration
 - [x] Implement the audit-anchor contract. (`contracts/src/QuantTrustAuditAnchor.sol`; identity/permission state stays off-chain per `ARCHITECTURE.md`)
 - [x] Add Foundry tests. (22 passed; `contracts/test/QuantTrustAuditAnchor.t.sol`)
-- [ ] Deploy to the appropriate network. (blocked by the integration gate; see `docs/ME_TEAM_QUESTIONS.md`)
+- [x] Confirm ME Network testnet connection parameters. (`https://beta-hub-8545.explorer-testnet.me`, EVM chain ID `400`, `1 MEC = 10^18 wei`; official team reply + live probe, recorded in `docs/ME_NETWORK_NOTES.md`)
+- [ ] Claim test MEC into the dedicated test wallet. (manual faucet step; blocks deployment)
+- [ ] Deploy to the appropriate network. (remaining blockers: test MEC, first-deployment `evmVersion` acceptance, receipt/finality semantics)
 - [ ] Record actual contract address and deployment transaction.
 - [ ] Anchor an audit digest.
 - [ ] Verify transaction receipt and read back the record/event.
-- [ ] Add explorer links based only on verified explorer URL.
+- [ ] Add explorer links based only on verified explorer URL. (URL template still unconfirmed, so the dashboard renders none)
 
 ## Phase 4 — Dashboard and demo polish
 - [x] Dark Web3 developer-console dashboard.

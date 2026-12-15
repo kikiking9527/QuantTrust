@@ -102,6 +102,17 @@ Deployed runtime size is 1,318 bytes, far below any plausible limit.
 
 No deployment has been performed. `forge test` runs against the local Foundry
 EVM only — it is **not** evidence of ME Network integration. Do not present it
-as such. Real deployment is blocked by the integration gate in
-`docs/ME_NETWORK_NOTES.md` (test tokens, confirmed EVM revision, explorer URL
-template, receipt/finality semantics).
+as such.
+
+Connection parameters are confirmed (EVM RPC
+`https://beta-hub-8545.explorer-testnet.me`, chain ID `400`, gas ≈ 7 wei, so a
+deployment costs ≈ 10^-12 MEC). Deployment is still blocked by:
+
+1. test MEC in the dedicated test wallet (manual faucet claim);
+2. no officially published `evmVersion` range — `paris` is a deliberate
+   conservative choice whose acceptance is proven only by the first deployment;
+3. unconfirmed `eth_getTransactionReceipt` / finality semantics on this chain;
+4. unknown explorer transaction URL template (no links are generated until it
+   is verified by hand).
+
+See the integration gate in `docs/ME_NETWORK_NOTES.md`.
