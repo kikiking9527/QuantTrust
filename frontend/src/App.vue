@@ -136,6 +136,8 @@ async function loadAudits(agentId: string) {
 
 function planSelect(agentId: string) {
   selectedId.value = agentId
+  // Verification state belongs to one agent's trail; never carry it across.
+  digestVerified.value = false
   void loadPermissions(agentId)
   void loadAudits(agentId)
 }

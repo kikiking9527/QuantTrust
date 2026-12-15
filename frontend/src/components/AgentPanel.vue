@@ -53,6 +53,11 @@ async function submit() {
 
 async function disable(agentId: string) {
   formError.value = null
+  // Disabling is one-way in this MVP (there is no re-enable endpoint), so ask
+  // first instead of destroying the demo agent on a misclick.
+  const target = props.agents.find((agent) => agent.id === agentId)
+  const label = target ? target.name : agentId
+  if (!window.confirm(`Disable "${label}"? This cannot be undone in this build.`)) return
   try {
     await api.disableAgent(agentId)
     emit('changed')

@@ -65,6 +65,7 @@ async function inspect(auditId: string) {
 }
 
 async function verify(auditId: string) {
+  if (verifying.value) return
   verifying.value = true
   verifyError.value = null
   try {
