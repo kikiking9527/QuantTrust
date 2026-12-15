@@ -6,8 +6,8 @@ improvisation.
 
 ## Reference recording
 
-`docs/media/quanttrust_demo_reference.mp4` (2:57, narrated, English) with a
-sidecar `docs/media/quanttrust_demo_reference.srt`.
+`docs/media/quanttrust_demo_reference.mp4` (2:57, narrated, English captions
+burned in) with a sidecar `docs/media/quanttrust_demo_reference.srt`.
 
 It walks the real dashboard against the ME testnet: frames captured from the
 app page itself at each step, stitched into video, with narration synthesized
@@ -18,6 +18,12 @@ multi-monitor or Spaces layout.
 It is **not** the final video: the voice is synthetic, not a human presenter.
 Use it as a storyboard, subtitle source and pacing reference, then record the
 final take with your own voice if you want one.
+
+`docs/media/quanttrust_demo_desktop.mp4` (3:00) is the narrated desktop
+walkthrough: a real Safari + terminal session against the ME testnet, extended
+at each step so the reference narration and captions line up with it. It uses
+the same synthetic English narration; the desktop capture is the evidence, the
+narration is the explanation.
 
 How it was produced:
 
