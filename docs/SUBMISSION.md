@@ -11,7 +11,7 @@ is claimed before it exists.
 | Item | Status | Where |
 |---|---|---|
 | English README: problem, solution, architecture, setup, ME integration | **DONE (review before submit)** | `README.md` |
-| Public repository or evaluator access to a private repository | **USER ACTION** | repository host / access settings |
+| Public repository or evaluator access to a private repository | **REMOTE CONFIGURED, PUSH BY USER** | `https://github.com/woodgatea/QuantTrust` (origin); the agent sandbox has no GitHub credentials, so the first push must run in the user's terminal |
 | Final commit hash recorded | **TODO at submit time** | fill in below |
 | Online demo or reproducible local run instructions | **DONE (local run)** | `README.md` § Local setup, `docs/DEMO_SCRIPT.md` |
 | 3–5 minute English demo or English subtitles | **DONE (desktop narrated take; synthetic voice)** | `docs/media/quanttrust_demo_desktop.mp4` (3:00, real Safari + terminal session, English narration and burned-in captions); storyboard `docs/DEMO_SCRIPT.md`; reference `docs/media/quanttrust_demo_reference.mp4` (2:57) |
@@ -21,7 +21,9 @@ is claimed before it exists.
 
 ## Final commit
 
-`FINAL_COMMIT: <fill in at submission time>`
+Repository: `https://github.com/woodgatea/QuantTrust`
+
+`FINAL_COMMIT: <fill in at submission time with the pushed HEAD of main>`
 
 ```sh
 git rev-parse HEAD
