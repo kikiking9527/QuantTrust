@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 import {
   api,
   ApiError,
@@ -11,11 +11,33 @@ import {
 } from './api'
 import AgentPanel from './components/AgentPanel.vue'
 import AuditPanel from './components/AuditPanel.vue'
+import OverviewPage from './components/OverviewPage.vue'
 import PermissionPanel from './components/PermissionPanel.vue'
 import StatusBar from './components/StatusBar.vue'
 import StatusPill from './components/StatusPill.vue'
 import TaskPanel from './components/TaskPanel.vue'
 import { chainStatusBadge } from './ui'
+
+type AppView = 'overview' | 'console'
+
+function readViewFromHash(): AppView {
+  return window.location.hash === '#console' ? 'console' : 'overview'
+}
+
+const activeView = ref<AppView>(readViewFromHash())
+
+function setView(view: AppView) {
+  activeView.value = view
+  const targetHash = view === 'console' ? '#console' : '#overview'
+  if (window.location.hash !== targetHash) {
+    window.history.replaceState(null, '', targetHash)
+  }
+  window.scrollTo({ top: 0, behavior: 'smooth' })
+}
+
+function onHashChange() {
+  activeView.value = readViewFromHash()
+}
 
 const REQUIRED_ACTIONS = ['market:read', 'report:create']
 
@@ -166,6 +188,7 @@ async function onAgentChanged() {
 }
 
 onMounted(async () => {
+  window.addEventListener('hashchange', onHashChange)
   try {
     const [healthResult, statusResult] = await Promise.allSettled([api.health(), api.status()])
     if (healthResult.status === 'fulfilled') health.value = healthResult.value
@@ -179,12 +202,16 @@ onMounted(async () => {
     booting.value = false
   }
 })
+
+onUnmounted(() => {
+  window.removeEventListener('hashchange', onHashChange)
+})
 </script>
 
 <template>
   <div class="shell">
     <header class="topbar">
-      <div class="brand">
+      <button class="brand brand-btn" type="button" @click="setView('overview')">
         <span class="mark">QT</span>
         <div>
           <h1>QuantTrust</h1>
@@ -192,8 +219,26 @@ onMounted(async () => {
             Verifiable agent identity, owner-granted scope and tamper-evident audit trails
           </p>
         </div>
-      </div>
-      <div class="row">
+      </button>
+      <div class="topbar-right">
+        <nav class="view-switch" aria-label="Workspace view">
+          <button
+            type="button"
+            class="switch-btn"
+            :class="{ active: activeView === 'overview' }"
+            @click="setView('overview')"
+          >
+            Overview
+          </button>
+          <button
+            type="button"
+            class="switch-btn"
+            :class="{ active: activeView === 'console' }"
+            @click="setView('console')"
+          >
+            Live Console
+          </button>
+        </nav>
         <StatusBar
           :health="health"
           :status="apiStatus"
@@ -204,81 +249,93 @@ onMounted(async () => {
       </div>
     </header>
 
-    <div v-if="bootError" class="banner error boot">
-      Backend unreachable — {{ bootError }}. Start it with
-      <code>cd backend &amp;&amp; uv run uvicorn app.main:app --reload</code>.
-    </div>
+    <OverviewPage
+      v-if="activeView === 'overview'"
+      :health="health"
+      :status="apiStatus"
+      :error="bootError"
+      :loading="booting"
+      :agent-count="agents.length"
+      @enter-console="setView('console')"
+    />
 
-    <ol class="steps">
-      <li v-for="step in steps" :key="step.label" :class="{ done: step.done }">
-        <span class="dot" />
-        <span class="step-label">{{ step.label }}</span>
-        <span v-if="step.hint" class="muted small hint">{{ step.hint }}</span>
-      </li>
-    </ol>
-
-    <main class="layout">
-      <AgentPanel
-        class="agents"
-        :agents="agents"
-        :selected-id="selectedId"
-        :loading="agentsLoading"
-        :error="agentsError"
-        @select="selectAgent"
-        @created="onAgentCreated"
-        @refresh="loadAgents"
-        @changed="onAgentChanged"
-      />
-
-      <div class="right-col">
-        <PermissionPanel
-          :agent="selectedAgent"
-          :permissions="permissions"
-          :loading="permissionsLoading"
-          :error="permissionsError"
-          @changed="onAgentChanged"
-        />
-        <TaskPanel
-          :agent="selectedAgent"
-          :permissions="permissions"
-          @executed="refreshSelected"
-        />
+    <template v-else>
+      <div v-if="bootError" class="banner error boot">
+        Backend unreachable — {{ bootError }}. Start it with
+        <code>cd backend &amp;&amp; uv run uvicorn app.main:app --reload</code>.
       </div>
 
-      <AuditPanel
-        class="audits"
-        :agent="selectedAgent"
-        :audits="audits"
-        :loading="auditsLoading"
-        :error="auditsError"
-        @refresh="refreshSelected"
-        @verified="(ok) => { digestVerified = ok }"
-      />
+      <ol class="steps">
+        <li v-for="step in steps" :key="step.label" :class="{ done: step.done }">
+          <span class="dot" />
+          <span class="step-label">{{ step.label }}</span>
+          <span v-if="step.hint" class="muted small hint">{{ step.hint }}</span>
+        </li>
+      </ol>
 
-      <section class="card legend">
-        <div class="card-header">
-          <h2 class="card-title">What the labels mean</h2>
+      <main class="layout">
+        <AgentPanel
+          class="agents"
+          :agents="agents"
+          :selected-id="selectedId"
+          :loading="agentsLoading"
+          :error="agentsError"
+          @select="selectAgent"
+          @created="onAgentCreated"
+          @refresh="loadAgents"
+          @changed="onAgentChanged"
+        />
+
+        <div class="right-col">
+          <PermissionPanel
+            :agent="selectedAgent"
+            :permissions="permissions"
+            :loading="permissionsLoading"
+            :error="permissionsError"
+            @changed="onAgentChanged"
+          />
+          <TaskPanel
+            :agent="selectedAgent"
+            :permissions="permissions"
+            @executed="refreshSelected"
+          />
         </div>
-        <ul class="legend-list">
-          <li v-for="entry in LEGEND" :key="entry.status">
-            <StatusPill
-              :label="chainStatusBadge(entry.status).label"
-              :tone="chainStatusBadge(entry.status).tone"
-            />
-            <span class="muted small">{{ chainStatusBadge(entry.status).title }}</span>
-            <span class="legend-flag small">{{ entry.emitted }}</span>
-          </li>
-        </ul>
-        <p class="note">
-          Identity and permission state stay off-chain in this MVP; only an audit digest is meant
-          to be committed on ME Network. This build records <code>MOCK</code> anchors by default;
-          <code>CONFIRMED</code> appears only after a real transaction is mined and read back from
-          the contract. No explorer link is shown because the testnet explorer URL template is
-          unverified. A hash proves integrity against a known digest; it does not prove authorship,
-          correctness or originality.
-        </p>
-      </section>
-    </main>
+
+        <AuditPanel
+          class="audits"
+          :agent="selectedAgent"
+          :audits="audits"
+          :loading="auditsLoading"
+          :error="auditsError"
+          @refresh="refreshSelected"
+          @verified="(ok) => { digestVerified = ok }"
+        />
+
+        <section class="card legend">
+          <div class="card-header">
+            <h2 class="card-title">What the labels mean</h2>
+          </div>
+          <ul class="legend-list">
+            <li v-for="entry in LEGEND" :key="entry.status">
+              <StatusPill
+                :label="chainStatusBadge(entry.status).label"
+                :tone="chainStatusBadge(entry.status).tone"
+              />
+              <span class="muted small">{{ chainStatusBadge(entry.status).title }}</span>
+              <span class="legend-flag small">{{ entry.emitted }}</span>
+            </li>
+          </ul>
+          <p class="note">
+            Identity and permission state stay off-chain in this MVP; only an audit digest is meant
+            to be committed on ME Network. This build records <code>MOCK</code> anchors by default;
+            <code>CONFIRMED</code> appears only after a real transaction is mined and read back from
+            the contract. No explorer link is shown because the testnet explorer URL template is
+            unverified. A hash proves integrity against a known digest; it does not prove authorship,
+            correctness or originality.
+          </p>
+        </section>
+      </main>
+    </template>
 
     <footer class="foot muted small">
       Team woodgatea · MetaEarth HARBOR 2026 · AI &amp; Trust Infrastructure
@@ -301,6 +358,58 @@ onMounted(async () => {
   display: flex;
   align-items: center;
   gap: 12px;
+}
+
+.brand-btn {
+  background: transparent;
+  border: none;
+  padding: 0;
+  text-align: left;
+  color: inherit;
+}
+
+.brand-btn:hover:not(:disabled) {
+  background: transparent;
+  border-color: transparent;
+}
+
+.topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.view-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--panel-2);
+}
+
+.switch-btn {
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--muted);
+  font-size: 0.76rem;
+  padding: 5px 11px;
+  border-radius: 7px;
+}
+
+.switch-btn:hover:not(:disabled) {
+  background: rgba(77, 208, 167, 0.08);
+  border-color: transparent;
+  color: var(--text);
+}
+
+.switch-btn.active {
+  background: var(--accent-dim);
+  border-color: var(--accent-dim);
+  color: #eafff6;
+  font-weight: 600;
 }
 
 .mark {
