@@ -21,8 +21,10 @@ final take with your own voice if you want one.
 
 `docs/media/quanttrust_demo_desktop.mp4` (3:00) is the narrated desktop
 walkthrough: a real Safari + terminal session against the ME testnet, extended
-at each step so the reference narration and captions line up with it. It uses
-the same synthetic English narration; the desktop capture is the evidence, the
+at each step so the narration and captions line up with it. The narration is
+not a human presenter: it is a locally generated AI voice cloned from a team
+member's own recorded sample, with that speaker's consent (Chatterbox TTS,
+generated on the team's machine). The desktop capture is the evidence, the
 narration is the explanation.
 
 How it was produced:
