@@ -19,6 +19,7 @@ import re
 import shutil
 import socket
 import subprocess
+import threading
 import time
 import uuid
 from pathlib import Path
@@ -97,6 +98,10 @@ def anvil_chain():
             key_match = key_match or re.match(r"^\(0\) (0x[0-9a-fA-F]{64})$", line.strip())
             if "Listening on" in line:
                 break
+        # Drain remaining stdout so anvil cannot block on a full OS pipe buffer
+        # (notably 4 KB on Windows) while later RPC calls log to stdout.
+        if proc.stdout is not None:
+            threading.Thread(target=proc.stdout.read, daemon=True).start()
         url = f"http://127.0.0.1:{port}"
         _wait_for_rpc(url)
         if key_match is None:

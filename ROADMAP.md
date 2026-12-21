@@ -51,7 +51,7 @@ Deadline-driven solo build. Prioritize one end-to-end workflow over feature brea
 
 ## Phase 5 — Submission
 - [x] English README with problem, solution, architecture, setup, and ME integration.
-- [ ] Public repository or evaluator access to private repository. (user action: confirm repo visibility/access)
+- [x] Public repository or evaluator access to private repository. (public at `https://github.com/kikiking9527/QuantTrust`)
 - [x] Final commit hash recorded. (`e8ac40d`, `docs/SUBMISSION.md`)
 - [x] Online demo or reproducible local run instructions. (local run instructions in `README.md`; no hosted demo)
 - [x] 3–5 minute English demo or English subtitles. (`docs/media/quanttrust_demo_desktop.mp4`, 3:00 narrated desktop demo; storyboard `docs/DEMO_SCRIPT.md`)

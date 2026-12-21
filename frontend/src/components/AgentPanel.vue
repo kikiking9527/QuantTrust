@@ -115,12 +115,12 @@ async function disable(agentId: string) {
         <span>Name</span>
         <input v-model="name" type="text" maxlength="200" placeholder="Agent name" />
       </label>
-      <div class="row">
-        <label class="field grow">
+      <div class="row field-row">
+        <label class="field version-field">
           <span>Version</span>
           <input v-model="version" type="text" maxlength="64" />
         </label>
-        <label class="field grow">
+        <label class="field capabilities-field">
           <span>Capabilities (comma separated)</span>
           <input v-model="capabilities" type="text" placeholder="market:read, report:create" />
         </label>
@@ -198,8 +198,16 @@ async function disable(agentId: string) {
   padding-top: 12px;
 }
 
-.grow {
-  flex: 1;
-  min-width: 140px;
+.field-row {
+  align-items: flex-end;
+}
+
+.version-field {
+  flex: 0 0 88px;
+}
+
+.capabilities-field {
+  flex: 1 1 210px;
+  min-width: 0;
 }
 </style>

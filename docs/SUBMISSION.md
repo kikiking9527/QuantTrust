@@ -11,7 +11,7 @@ is claimed before it exists.
 | Item | Status | Where |
 |---|---|---|
 | English README: problem, solution, architecture, setup, ME integration | **DONE (review before submit)** | `README.md` |
-| Public repository or evaluator access to a private repository | **REMOTE CONFIGURED, PUSH BY USER** | `https://github.com/kikiking9527/QuantTrust` (origin); the agent sandbox has no GitHub credentials, so the first push must run in the user's terminal |
+| Public repository or evaluator access to a private repository | **DONE (public)** | `https://github.com/kikiking9527/QuantTrust` (publicly accessible on GitHub) |
 | Final commit hash recorded | **DONE** | `e8ac40de72b5bad428253ac71273a3be32b5ec8c` (pushed `main`) |
 | Online demo or reproducible local run instructions | **DONE (local run)** | `README.md` § Local setup, `docs/DEMO_SCRIPT.md` |
 | 3–5 minute English demo or English subtitles | **DONE (desktop narrated take; AI-generated cloned voice)** | `docs/media/quanttrust_demo_desktop.mp4` (3:00, real Safari + terminal session, English narration cloned from a team member's own recording with their consent, burned-in captions); storyboard `docs/DEMO_SCRIPT.md`; reference `docs/media/quanttrust_demo_reference.mp4` (2:57) |
@@ -56,7 +56,6 @@ git rev-parse HEAD
 
 ## User actions before submitting
 
-1. Record the 3–5 minute video following `docs/DEMO_SCRIPT.md`.
-2. Confirm repository visibility/access for evaluators.
-3. Fill in the captain's ME ID in the submission form.
-4. Record the final commit hash above.
+1. Upload the English project summary PDF and `docs/media/quanttrust_demo_desktop.mp4` (3:00 narrated desktop demo) to the HARBOR 2026 submission portal.
+2. Fill in team name `woodgatea` and the captain's ME ID from registration in the submission form and PDF.
+3. Verify the submission status in the HARBOR portal before the deadline (**2026-12-21 23:59 UTC+8** / `15:59 UTC`).

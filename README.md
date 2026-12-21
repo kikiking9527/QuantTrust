@@ -40,13 +40,23 @@ An audit-anchor contract is deployed on the ME **testnet** at `0xeA9A5a50Ded88a1
 - `docs/` — ME network notes, chain design, demo script, and submission checklist
 
 ## Local setup
-Backend (Python 3.11+, uses `uv`):
+Backend (Python 3.11+, using `uv`):
 ```sh
 cd backend
 cp .env.example .env
 uv sync --all-groups
 uv run uvicorn app.main:app --reload   # http://localhost:8000/health
 uv run pytest -q
+```
+
+Without `uv` (standard `venv` + `pip`, e.g. Windows PowerShell):
+```powershell
+cd backend
+Copy-Item .env.example .env
+python -m venv .venv
+.\.venv\Scripts\pip install fastapi "uvicorn>=0.30" "pydantic>=2.7" "pydantic-settings>=2.3" "sqlalchemy>=2.0" "web3>=8.0,<9" "pytest>=8.0" "httpx>=0.27"
+.\.venv\Scripts\uvicorn app.main:app --host 127.0.0.1 --port 8000
+.\.venv\Scripts\pytest -q
 ```
 
 Frontend (Node 20+):
@@ -57,7 +67,7 @@ npm install
 npm run dev                          # http://localhost:5173
 ```
 
-The Vite dev server proxies `/api` and `/health` to the backend, so the frontend calls the backend same-origin by default. Leave `VITE_API_BASE` empty to use the proxy. If the backend is not on port 8000, set `VITE_PROXY_TARGET` when starting the dev server (e.g. `VITE_PROXY_TARGET=http://127.0.0.1:8010 npm run dev`). Direct cross-origin calls are not supported yet (no CORS configured).
+The Vite dev server proxies `/api` and `/health` to the backend, so the frontend calls the backend same-origin by default. Leave `VITE_API_BASE` empty to use the proxy. If the backend is not on port 8000, set `VITE_PROXY_TARGET` when starting the dev server (macOS/Linux: `VITE_PROXY_TARGET=http://127.0.0.1:8010 npm run dev`; Windows PowerShell: `$env:VITE_PROXY_TARGET="http://127.0.0.1:8010"; npm run dev`). Direct cross-origin calls are not supported yet (no CORS configured).
 
 The chain adapter defaults to an explicitly labeled `MOCK` implementation. A live adapter validates the numeric EVM chain ID before signing, and live writes stay denied unless explicitly enabled (see below).
 
