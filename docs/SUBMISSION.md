@@ -12,7 +12,7 @@ is claimed before it exists.
 |---|---|---|
 | English README: problem, solution, architecture, setup, ME integration | **DONE (review before submit)** | `README.md` |
 | Public repository or evaluator access to a private repository | **REMOTE CONFIGURED, PUSH BY USER** | `https://github.com/kikiking9527/QuantTrust` (origin); the agent sandbox has no GitHub credentials, so the first push must run in the user's terminal |
-| Final commit hash recorded | **TODO at submit time** | fill in below |
+| Final commit hash recorded | **DONE** | `e8ac40de72b5bad428253ac71273a3be32b5ec8c` (pushed `main`) |
 | Online demo or reproducible local run instructions | **DONE (local run)** | `README.md` § Local setup, `docs/DEMO_SCRIPT.md` |
 | 3–5 minute English demo or English subtitles | **DONE (desktop narrated take; synthetic voice)** | `docs/media/quanttrust_demo_desktop.mp4` (3:00, real Safari + terminal session, English narration and burned-in captions); storyboard `docs/DEMO_SCRIPT.md`; reference `docs/media/quanttrust_demo_reference.mp4` (2:57) |
 | Actual ME Network contract/transaction/call evidence | **DONE** | `docs/ME_NETWORK_NOTES.md` § First real ME Network evidence |
@@ -23,7 +23,7 @@ is claimed before it exists.
 
 Repository: `https://github.com/kikiking9527/QuantTrust`
 
-`FINAL_COMMIT: <fill in at submission time with the pushed HEAD of main>`
+`FINAL_COMMIT: e8ac40de72b5bad428253ac71273a3be32b5ec8c` (submitted code version; later metadata-only commits do not change it)
 
 ```sh
 git rev-parse HEAD
