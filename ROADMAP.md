@@ -54,7 +54,7 @@ Deadline-driven solo build. Prioritize one end-to-end workflow over feature brea
 - [x] Public repository or evaluator access to private repository. (public at `https://github.com/kikiking9527/QuantTrust`)
 - [x] Final commit hash recorded. (`d346a15`, `docs/SUBMISSION.md`)
 - [x] Online demo or reproducible local run instructions. (local run instructions in `README.md`; no hosted demo)
-- [x] 3–5 minute English demo or English subtitles. (`docs/media/quanttrust_demo_desktop.mp4`, 3:00 narrated desktop demo; storyboard `docs/DEMO_SCRIPT.md`)
+- [x] 3–5 minute English demo or English subtitles. (`docs/media/quanttrust_demo_harbor_1080p.mp4`, 4:09 1080p narrated live demo + sidecar `.srt`; earlier 3:00 take `docs/media/quanttrust_demo_desktop.mp4`; storyboard `docs/DEMO_SCRIPT.md`)
 - [x] Actual ME Network contract/transaction/call evidence. (deploy `0x09435a…dc7f`, anchor `0xf5ec0e…32d7`; `docs/ME_NETWORK_NOTES.md`)
 - [ ] Final submission uses team name `woodgatea` and team captain's ME ID. (user action: submission form)
 - [x] Check every claim against working evidence. (claim-to-evidence table in `docs/SUBMISSION.md`)

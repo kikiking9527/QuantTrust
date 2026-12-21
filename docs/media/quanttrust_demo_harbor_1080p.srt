@@ -1,0 +1,211 @@
+1
+00:00:00,040 --> 00:00:03,748
+When an AI agent acts on your behalf, three questions matter.
+
+2
+00:00:03,748 --> 00:00:07,563
+Which agent performed the action, was it explicitly authorized,
+
+3
+00:00:07,563 --> 00:00:11,808
+and can anyone verify later that the recorded output was never altered?
+
+4
+00:00:11,808 --> 00:00:16,160
+Welcome to QuantTrust, built by Team woodgatea for MetaEarth HARBOR 2026.
+
+5
+00:00:16,840 --> 00:00:19,027
+Here is the QuantTrust web interface.
+
+6
+00:00:19,027 --> 00:00:23,011
+The Overview page introduces the trust problem, shows live backend health,
+
+7
+00:00:23,011 --> 00:00:27,968
+and provides a three-stage preview of real observed outputs before you enter the live console.
+
+8
+00:00:28,440 --> 00:00:36,103
+Clicking through the preview card illustrates all three guarantees: revocation triggers immediate server-side denial with zero chain write,
+
+9
+00:00:36,103 --> 00:00:40,586
+independent readback verifies commitments directly against the smart contract,
+
+10
+00:00:40,586 --> 00:00:44,704
+and authorized runs anchor only a thirty-two byte digest on ME Network.
+
+11
+00:00:45,173 --> 00:00:51,155
+Every claim on this page is backed by working code and tests: one hundred forty-one backend pytest cases,
+
+12
+00:00:51,155 --> 00:00:53,378
+twenty-two Foundry contract tests,
+
+13
+00:00:53,378 --> 00:00:57,136
+a live deployment on ME Hub Beta Testnet Chain ID four hundred,
+
+14
+00:00:57,136 --> 00:01:01,317
+and zero bytes of private prompts or full reports ever placed on-chain.
+
+15
+00:01:01,807 --> 00:01:05,548
+Further down, the ME Network section lists our real testnet RPC,
+
+16
+00:01:05,548 --> 00:01:10,484
+the deployed QuantTrustAuditAnchor contract address, both confirmed transaction hashes,
+
+17
+00:01:10,484 --> 00:01:15,264
+and a Foundry cast call command so any reviewer can verify the anchor independently.
+
+18
+00:01:15,264 --> 00:01:17,447
+Now let's launch the Live Console.
+
+19
+00:01:18,040 --> 00:01:22,219
+Inside the Live Console, the top status bar reports chain mode honestly.
+
+20
+00:01:22,219 --> 00:01:26,920
+In this local session we run the mock adapter so every badge explicitly says MOCK;
+
+21
+00:01:26,920 --> 00:01:31,622
+right after the interactive run, we will verify our real ME testnet contract live.
+
+22
+00:01:31,622 --> 00:01:34,808
+Notice the five-step workflow tracker across the top.
+
+23
+00:01:35,273 --> 00:01:40,615
+First, we register our Demo Research Agent with its version and declared capabilities.
+
+24
+00:01:40,615 --> 00:01:49,026
+Ownership is bound exclusively on the FastAPI backend—never trusted from client input—so an agent can never spoof or reassign its own owner.
+
+25
+00:01:49,026 --> 00:01:52,833
+The agent appears immediately as active with a stable UUID.
+
+26
+00:01:53,307 --> 00:01:56,452
+Permissions are deny-by-default and least-privilege.
+
+27
+00:01:56,452 --> 00:02:01,169
+Nothing is implied: the owner must grant each action and resource pair explicitly.
+
+28
+00:02:01,169 --> 00:02:06,201
+We grant market read on QQQ, and then switch the selector to grant report create on QQQ.
+
+29
+00:02:06,201 --> 00:02:09,451
+Both active scopes now appear in the permission table.
+
+30
+00:02:09,940 --> 00:02:14,026
+Now we execute the protected market snapshot task on QQQ.
+
+31
+00:02:14,026 --> 00:02:20,124
+Before the deterministic research agent runs, the backend evaluates every required scope.
+
+32
+00:02:20,124 --> 00:02:27,164
+Both pass, returning HTTP two-oh-one, the structured off-chain report, and its canonical SHA-256 digest.
+
+33
+00:02:27,640 --> 00:02:33,617
+Clicking Execute task a second time with the same idempotency key returns HTTP two hundred REPLAYED.
+
+34
+00:02:33,617 --> 00:02:40,424
+The backend returns the stored audit record instead of re-running the agent or broadcasting a duplicate commitment.
+
+35
+00:02:40,907 --> 00:02:45,153
+Scrolling down to the Audit Trail, we open the event and run Verify.
+
+36
+00:02:45,153 --> 00:02:49,623
+QuantTrust recomputes the SHA-256 digest from the stored canonical JSON,
+
+37
+00:02:49,623 --> 00:02:52,305
+confirms it matches the recorded digest,
+
+38
+00:02:52,305 --> 00:02:58,731
+and states the verification scope transparently—clearly explaining what a hash proves and what it does not.
+
+39
+00:02:59,207 --> 00:03:02,580
+Next, the owner revokes the report create permission.
+
+40
+00:03:02,580 --> 00:03:05,235
+The status flips to REVOKED immediately.
+
+41
+00:03:05,235 --> 00:03:09,328
+We generate a fresh idempotency key and retry the exact same task.
+
+42
+00:03:09,328 --> 00:03:15,135
+The backend immediately blocks execution with HTTP four-oh-three, naming the exact missing scope.
+
+43
+00:03:15,607 --> 00:03:21,240
+Even a denied attempt is recorded in the Audit Trail as DENIED, with no report body, no digest,
+
+44
+00:03:21,240 --> 00:03:22,990
+and no chain commitment.
+
+45
+00:03:22,990 --> 00:03:28,295
+Hiding a UI button is never authorization; the backend policy engine enforces every call.
+
+46
+00:03:28,873 --> 00:03:34,862
+Finally, here is our live read-only verification against ME Hub Beta Testnet, Chain ID four hundred.
+
+47
+00:03:34,862 --> 00:03:41,517
+QuantTrustAuditAnchor is deployed at block five million eight hundred sixty thousand nine hundred seventy-seven,
+
+48
+00:03:41,517 --> 00:03:47,783
+and our audit anchor is confirmed at block five million eight hundred sixty thousand nine hundred ninety.
+
+49
+00:03:47,783 --> 00:03:53,993
+Calling getAudit directly with Foundry returns the exact canonical SHA-256 digest stored by the backend.
+
+50
+00:03:54,673 --> 00:03:59,024
+QuantTrust: verifiable agent identity, explicit owner-granted permissions,
+
+51
+00:03:59,024 --> 00:04:03,481
+deny-by-default enforcement, and tamper-evident audit anchors on ME Network.
+
+52
+00:04:03,481 --> 00:04:07,990
+The full open-source repository and verification commands are live on GitHub.
+
+53
+00:04:07,990 --> 00:04:08,945
+Thank you.
